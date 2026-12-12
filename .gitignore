@@ -1,0 +1,12 @@
+node_modules/
+.env
+.pgdata/
+.next/
+dist/
+*.log
+.vitest/
+*.tsbuildinfo
+next-env.d.ts
+
+# End-to-end test output
+tests/e2e/report/

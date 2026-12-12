@@ -1,0 +1,23 @@
+{
+  "name": "@raycolors/db",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:start": "node scripts/local-cluster.mjs start",
+    "db:stop": "node scripts/local-cluster.mjs stop",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "dbmate": "^2.39.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

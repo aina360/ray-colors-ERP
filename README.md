@@ -1,0 +1,71 @@
+# Ray Colors ERP
+
+Built by Aina Tech Services, module by module. **Store** came first, then **Work orders**, which follows the
+work order sheet Ray Colors kept in Excel.
+How modules fit together: [docs/modules.md](docs/modules.md).
+
+**Status:** every phase of the Store guide has its rules, tests and screens, except WhatsApp and email alerts.
+Work orders has the Excel sheet's columns, a printable job card, and recording of production and of washing, scrap and
+reusable given back
+(alerts show in the app for now). People sign in with their own username and password. It runs on this computer with
+made-up data; nothing is set up for a real server yet.
+Assumptions and open questions are in [docs/decisions.md](docs/decisions.md).
+
+## Run it
+
+Needs Node 22+ and PostgreSQL 16+ installed. The project runs its own PostgreSQL on port 5433,
+in `.pgdata`, and does not touch any other server on the machine.
+
+```
+copy .env.example .env
+corepack pnpm install
+npm run db:start
+npm run db:demo
+npm run dev
+```
+
+Then open http://127.0.0.1:3000 and sign in. `npm run db:demo` wipes the local database, loads fresh sample data and
+prints the sample usernames, one for each position. They all use `DEMO_PASSWORD` from `.env`.
+
+A real database has no people in it. This makes the first one, in Management, and prints a temporary password.
+Everyone else is then added in Setup, People:
+
+```
+npm run db:sign-in -- <username> "<name>"
+```
+
+`npm run test:acceptance` runs the database and sign-in tests.
+
+`npm run db:stop` stops the project database. Tests build a fresh `raycolors_test` database every
+time and never touch `raycolors`.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `apps/web` | Next.js screens, port 3000. One folder per module in `modules` |
+| `apps/api` | Express API, port 4000. One folder per module in `src/modules` |
+| `packages/db/migrations` | Tables, rules and functions, in order. Forward-only: add a new file, never edit an applied one |
+| `packages/db/seeds` | Positions and washing categories |
+| `packages/db/tests/acceptance.test.ts` | The 16 acceptance tests from the build guide |
+| `packages/db/tests/rules.test.ts` | Attempts to get around the rules over a direct connection |
+| `packages/db/tests/entry.test.ts` | Opening balance, goods inward, QC, returns, traceability and reports |
+| `packages/db/tests/sign-in.test.ts`, `api.test.ts` | Passwords, sessions, and what the API refuses |
+| `packages/db/tests/work-orders.test.ts` | The work order sheet's figures, worked out from real entries |
+| `packages/db/tests/store-gaps.test.ts` | Reorder levels, customer returns, trials, references on dispatch, washing colours |
+| `tests/e2e/day-at-ray.mjs` | End to end in a real browser: one working day, 41 steps, with a screenshot report (`npm run test:e2e`) |
+| `docs/presentation-guide.md` | The start-to-end script for showing the ERP to Ray Colors: who signs in, what to click, what they see, and how each figure is worked out |
+| `docs/demo-walkthrough.md` | How to present the ERP to Ray Colors, and where each box of the data map shows |
+| `docs/excel-store-comparison.md` | Ray Colors' own sheet against the Store module: what matches, and the gaps that were built |
+| `packages/db/tests/modules.test.ts` | Proof that other modules can plug into the store |
+| `packages/db/bootstrap/roles.sql` | Database roles, run once per server |
+
+## Rules for anyone adding to this
+
+- Every API address except the health check and sign-in needs a session. The database takes the person from that session, never from what the browser sends.
+- Screens leave out actions a position may not take (`useMe()`), but the refusal that counts is the one in the database.
+- Only `_apply_movement()` changes a balance. Everything else goes through it.
+- Functions starting with `_` are private to the store. Functions starting with `store_` are for other modules.
+- A new table must call `_protect_table()`; a test fails if it does not.
+- New stock routes go in `pool_routes`. A route that is not listed is refused.
+- Weights are strings in JavaScript, never `number`.

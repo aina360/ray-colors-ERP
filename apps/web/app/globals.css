@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/* Ray Masterbatches & Compounds: the purple, magenta and red of the RAY logo. Marigold always means
+   "this waits for someone"; red and amber badges are for what is wrong or late. */
+@theme {
+  --color-page: #f6f4f9;
+  --color-panel: #ffffff;
+  --color-ink: #1f1729;
+  --color-soft: #5f5670;
+  --color-line: #e7e2ee;
+  --color-edge: #b6acc4;
+  --color-brand: #4a3187;
+  --color-brand-deep: #3a256c;
+  --color-brand-soft: #efe9f8;
+  --color-rail: #231436;
+  --color-ray-1: #4a3187;
+  --color-ray-2: #943573;
+  --color-ray-3: #c53a47;
+  --color-sun: #f5b324;
+  --color-warn: #7d4b00;
+  --color-warn-soft: #fdefd0;
+  --color-bad: #a6281d;
+  --color-bad-soft: #fbe8e5;
+  /* Pool bars, and the age of stock running light to dark. Always shown with labels and values. */
+  --color-chart: #6b48b8;
+  --color-age-1: #cdb7ef;
+  --color-age-2: #9e78db;
+  --color-age-3: #6c44bd;
+  --color-age-4: #3b2380;
+  --font-sans: var(--font-plex), "Segoe UI", system-ui, "Noto Sans Gujarati", sans-serif;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+dialog::backdrop {
+  background: rgb(35 20 54 / 0.55);
+}
+
+/* Tables on a phone: one card per row, with the heading beside each value. */
+@media (width < 40rem) {
+  .cards thead { display: none; }
+  .cards table, .cards tbody { display: block; }
+  .cards tr { display: block; padding: 0.75rem 1rem; }
+  .cards tr + tr { border-top: 1px solid var(--color-line); }
+  .cards td {
+    display: block;
+    position: relative;
+    min-height: 1.75rem;
+    padding: 0.2rem 0 0.2rem 7.5rem;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+  }
+  .cards td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    max-width: 7rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.25rem;
+    text-align: left;
+    color: var(--color-soft);
+  }
+  .cards td:first-child { padding-left: 0; text-align: left; }
+  .cards td:first-child::before { content: none; }
+  .cards td:empty { display: none; }
+  .cards td > div { flex-wrap: wrap; }
+  .cards td[data-label=""] { padding-left: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] { animation: sheet-in 160ms ease-out; }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(0.75rem); } }
+}
+.ray { background-image: linear-gradient(120deg, var(--color-ray-1), var(--color-ray-2) 60%, var(--color-ray-3)); }
