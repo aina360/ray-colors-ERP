@@ -6,12 +6,13 @@ import { addKg, isZero, keeps, kg, time, wholeRupees, type Person, type Row } fr
 import { LoadState, PageHead, useLists, type Data } from "../shared/module-page";
 import { useMe } from "../shared/shell";
 import { Panel } from "../shared/ui";
+import { standing } from "./production/register";
 import { modules } from "./registry";
 import { signed } from "./store/common";
 
 type Task = { title: string; about: string; href: string; bad?: boolean };
 const s = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const lists = ["alerts", "valuation", "ageing", "transfers", "corrections", "qc-waiting", "audit-rounds", "audit-items", "opening-status", "opening-lines", "movements"].map((l) => `store/${l}`);
+const lists = ["alerts", "valuation", "ageing", "transfers", "corrections", "qc-waiting", "audit-rounds", "audit-items", "opening-status", "opening-lines", "movements"].map((l) => `store/${l}`).concat("production/register");
 
 function tasksFor(me: Person, data: Data): Task[] {
   const tasks: Task[] = [];
@@ -75,6 +76,11 @@ function Overview({ me, data }: { me: Person; data: Data }) {
           </Link>
         ))}
       </dl>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ValueByType rows={data.valuation!} />
+        <MovingShare rows={data.ageing!} />
+        <WorkOrders rows={data.register!} />
+      </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-2">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <Panel title={tasks.length ? `Waiting for you: ${tasks.length}` : "Waiting for you"}>
@@ -167,6 +173,124 @@ function Age({ rows }: { rows: Row[] }) {
           ))}
         </dl>
       </div>
+    </Panel>
+  );
+}
+
+// The four kinds of stock in the client's own stock summary. Every pool belongs to one.
+const kinds = [
+  { name: "Raw material", pools: ["QUARANTINE", "RM", "CHIPS"], color: "#5a3aa8" },
+  { name: "Finished goods", pools: ["FG"], color: "#c2417e" },
+  { name: "Washing & reusable", pools: ["WASHING", "REUSABLE"], color: "#e09a2b" },
+  { name: "Off batch, rejection & scrap", pools: ["OFF_BATCH", "REJECTION", "SCRAP"], color: "#12968f" },
+];
+const kindOf = (pool: string) => kinds.find((k) => k.pools.includes(pool)) ?? kinds[0]!;
+const pct = (part: number, all: number) => (all > 0 ? `${((part / all) * 100).toFixed(1)}%` : "0%");
+
+/** Stock value split by kind: a ring with a gap between parts, every part named with its value beside it. */
+function ValueByType({ rows }: { rows: Row[] }) {
+  const parts = kinds.map((k) => {
+    const mine = rows.filter((r) => kindOf(r.pool as string) === k);
+    return { ...k, value: mine.reduce((a, r) => a + Number(r.value), 0), kg: addKg(mine.map((r) => r.kg)) };
+  });
+  const all = parts.reduce((a, p) => a + p.value, 0);
+  const r = 42, around = 2 * Math.PI * r, gap = all > 0 ? 1.5 : 0;
+  let at = 0;
+  return (
+    <Panel title="Stock value by kind" note="At cost, in transit included." action={<Link href="/store/reports" className="font-medium text-brand hover:underline">Reports</Link>}>
+      <div className="flex flex-wrap items-center gap-4 px-4 py-4">
+        <svg viewBox="0 0 110 110" width={120} height={120} className="shrink-0" role="img" aria-label={parts.map((p) => `${p.name} ${pct(p.value, all)}`).join(", ")}>
+          <circle cx="55" cy="55" r={r} fill="none" stroke="var(--color-line)" strokeWidth="14" />
+          {parts.filter((p) => p.value > 0).map((p) => {
+            const len = (p.value / all) * around;
+            const el = (
+              <circle key={p.name} cx="55" cy="55" r={r} fill="none" stroke={p.color} strokeWidth="14" transform="rotate(-90 55 55)"
+                strokeDasharray={`${Math.max(0.5, len - gap)} ${around}`} strokeDashoffset={-at} className="transition-opacity hover:opacity-80">
+                <title>{`${p.name}: ${wholeRupees(String(p.value))}, ${kg(p.kg)} kg (${pct(p.value, all)})`}</title>
+              </circle>
+            );
+            at += len;
+            return el;
+          })}
+          <text x="55" y="52" textAnchor="middle" className="fill-soft text-[8px]">Total</text>
+          <text x="55" y="64" textAnchor="middle" className="fill-ink text-[10px] font-semibold">{shortRupees(all)}</text>
+        </svg>
+        <ul className="grid min-w-40 flex-1 gap-2.5">
+          {parts.map((p) => (
+            <li key={p.name} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2">
+              <span aria-hidden className="size-2.5 translate-y-0.5 rounded-sm" style={{ background: p.color }} />
+              <span className="leading-snug">{p.name}</span>
+              <span className="num font-semibold">{pct(p.value, all)}</span>
+              <span />
+              <span className="col-span-2 text-xs text-soft">{wholeRupees(String(p.value))} · {kg(p.kg)} kg</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Panel>
+  );
+}
+function shortRupees(v: number) {
+  if (v >= 1e7) return `₹${(v / 1e7).toFixed(2)} Cr`;
+  if (v >= 1e5) return `₹${(v / 1e5).toFixed(2)} L`;
+  return wholeRupees(String(v));
+}
+
+/** Moving against non-moving stock for each kind, as in the client's stock amount analysis. */
+function MovingShare({ rows }: { rows: Row[] }) {
+  const parts = kinds.map((k) => {
+    const mine = rows.filter((r) => kindOf(r.pool as string) === k);
+    const all = Number(addKg(mine.flatMap((r) => ages.map((a) => r[a.key]))));
+    const still = Number(addKg(mine.map((r) => r.kg_non_moving)));
+    return { name: k.name, all, still, moving: all - still };
+  });
+  return (
+    <Panel title="Moving and non-moving" note="Kg of each kind, against stock not moved for a while." action={<Link href="/store/reports" className="font-medium text-brand hover:underline">By item</Link>}>
+      <div className="px-4 py-4">
+        <div className="mb-3 flex gap-4 text-xs text-soft">
+          <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-age-2" />Moving</span>
+          <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-age-4" />Non-moving</span>
+        </div>
+        <ul className="grid gap-3.5">
+          {parts.map((p) => (
+            <li key={p.name}>
+              <div className="flex items-baseline justify-between gap-3"><span className="truncate font-medium">{p.name}</span><span className="num text-xs text-soft">{kg(String(p.all))} kg</span></div>
+              <div className="mt-1 flex h-3.5 gap-0.5 overflow-hidden rounded bg-line" title={`Moving ${kg(String(p.moving))} kg, non-moving ${kg(String(p.still))} kg`}>
+                {p.moving > 0 && <span className="bg-age-2" style={{ width: pct(p.moving, p.all) }} />}
+                {p.still > 0 && <span className="bg-age-4" style={{ width: pct(p.still, p.all) }} />}
+              </div>
+              <p className="mt-0.5 text-xs text-soft">{p.all > 0 ? `${pct(p.still, p.all)} non-moving (${kg(String(p.still))} kg)` : "No stock"}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Panel>
+  );
+}
+
+/** Open work orders by where they stand, as in the client's pending work order status. */
+function WorkOrders({ rows }: { rows: Row[] }) {
+  const order = ["Late", "Not started", "In production", "Ready to close"];
+  const open = rows.filter((w) => w.status === "open");
+  const parts = order.map((name) => {
+    const mine = open.filter((w) => standing(w).label === name);
+    return { name, n: mine.length, kg: Number(addKg(mine.map((w) => w.planned_kg ?? "0"))) };
+  });
+  const most = Math.max(1, ...parts.map((p) => p.kg));
+  return (
+    <Panel title={`Open work orders: ${open.length}`} note="Kg ordered, by where each lot stands." action={<Link href="/production" className="font-medium text-brand hover:underline">Work orders</Link>}>
+      <ul className="grid gap-3 px-4 py-4">
+        {parts.map((p) => (
+          <li key={p.name}>
+            <Link href="/production" className="group grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-3">
+              <span className={`truncate font-medium ${p.name === "Late" && p.n ? "text-bad" : ""}`}>{p.name}</span>
+              <span aria-hidden className="h-3.5"><span className={`block h-full rounded-r ${p.name === "Late" ? "bg-bad" : "bg-chart"} group-hover:opacity-80`} style={{ width: p.kg ? share(String(p.kg), most) : "0" }} /></span>
+              <span className="num min-w-24 text-xs"><b className="text-sm">{kg(String(p.kg))}</b> kg · {p.n}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {open.length === 0 && <p className="px-4 pb-4 text-soft">No work order is open.</p>}
     </Panel>
   );
 }

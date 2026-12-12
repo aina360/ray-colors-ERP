@@ -1,5 +1,5 @@
 "use client";
-import { ChevronsUpDown, House, KeyRound, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
+import { ChevronsUpDown, House, KeyRound, LogOut, Menu as MenuIcon, ScanSearch, Search, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -33,6 +33,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [down, setDown] = useState(false);
   const [changing, setChanging] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const path = usePathname();
 
   const reload = useCallback(() => {
@@ -71,6 +72,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const ready = me && !me.must_change_password;
   useEffect(() => {
     drawer.current?.close();
+    page.current?.scrollTo({ top: 0 });
     if (ready) reload();
   }, [path, ready, reload]);
 
@@ -92,8 +94,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const nav = (close: () => void) => <Nav me={me} counts={counts} path={path} onPassword={() => { close(); setChanging(true); }} />;
   return (
     <Me value={{ me, reload }}>
-      <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] print:block">
-        <aside className="sticky top-0 hidden h-dvh border-r border-line bg-panel lg:block print:hidden">{nav(() => {})}</aside>
+      <div className="lg:grid lg:h-dvh lg:grid-cols-[16rem_minmax(0,1fr)] lg:overflow-hidden print:block print:h-auto print:overflow-visible">
+        <aside className="hidden h-dvh overflow-hidden border-r border-line bg-panel lg:block print:hidden">{nav(() => {})}</aside>
         <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-panel px-2 py-1.5 lg:hidden print:hidden">
           <button type="button" aria-label="Open the menu" className="rounded-lg p-2.5 hover:bg-page" onClick={() => drawer.current?.showModal()}><MenuIcon size={22} /></button>
           <Link href="/" aria-label="Home" className="flex items-center gap-2 font-semibold"><Mark className="h-7" /><span className="text-soft">ERP</span></Link>
@@ -106,7 +108,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <button type="button" aria-label="Close the menu" className="absolute top-4 right-3 rounded-lg p-2 hover:bg-page" onClick={() => drawer.current?.close()}><X size={20} /></button>
           {nav(() => drawer.current?.close())}
         </dialog>
-        <main className="mx-auto grid w-full max-w-[92rem] grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 py-5 sm:px-6 lg:px-8 lg:py-7 print:max-w-none print:p-0">{children}</main>
+        <div ref={page} className="no-scrollbar lg:h-dvh lg:overflow-y-auto lg:overscroll-contain print:h-auto print:overflow-visible">
+          <main className="mx-auto grid w-full max-w-[92rem] grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 py-5 sm:px-6 lg:px-8 lg:py-7 print:max-w-none print:p-0">{children}</main>
+        </div>
       </div>
       {changing && (
         <Modal title="Change your password" onClose={() => setChanging(false)}>
@@ -118,14 +122,24 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+type Hit = { name: string; where: string; href: string; icon: LucideIcon };
+const screens: Hit[] = [
+  { name: "Home", where: "", href: "/", icon: House },
+  ...built.flatMap((m) => m.screens!.map((sc) => ({ name: sc.name, where: [m.name, sc.group].filter(Boolean).join(" · "), href: `${m.href}/${slug(sc.name)}`, icon: sc.icon }))),
+];
+const words = (t: string) => t.toLowerCase().split(/\s+/).filter(Boolean);
+
 function Nav({ me, counts, path, onPassword }: { me: Person; counts: Record<string, Row>; path: string; onPassword: () => void }) {
   const router = useRouter();
-  const [ref, setRef] = useState("");
+  const [q, setQ] = useState("");
   const current = built.find((m) => path.startsWith(m.href!));
+  const asked = words(q);
+  const hits = asked.length ? screens.filter((h) => asked.every((w) => `${h.name} ${h.where}`.toLowerCase().includes(w))).slice(0, 8) : [];
+  const go = (href: string) => { setQ(""); router.push(href); };
+  const trace = `/store/trace?record=${encodeURIComponent(q.trim())}`;
   const find = (e: FormEvent) => {
     e.preventDefault();
-    if (ref.trim()) router.push(`/store/trace?record=${encodeURIComponent(ref.trim())}`);
-    setRef("");
+    if (q.trim()) go(hits[0]?.href ?? trace);
   };
   const item = (here: boolean) =>
     `flex items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium lg:py-[0.3rem] ${here ? "bg-brand-soft text-brand-deep" : "text-soft hover:bg-page hover:text-ink"}`;
@@ -133,40 +147,61 @@ function Nav({ me, counts, path, onPassword }: { me: Person; counts: Record<stri
     <div className="flex h-full flex-col">
       <div aria-hidden className="ray h-1 shrink-0" />
       <Link href="/" aria-label="Home" className="px-5 pt-4 pb-3"><Logo className="h-[4.25rem]" /></Link>
-      <form onSubmit={find} role="search" className="relative mx-3 mb-3">
+      <form onSubmit={find} role="search" className="relative mx-3 mb-2">
         <Search size={16} aria-hidden className="absolute top-1/2 left-3 -translate-y-1/2 text-soft" />
         <input
-          aria-label="Trace a lot or supplier batch" placeholder="Trace a lot or batch" autoComplete="off" value={ref} onChange={(e) => setRef(e.target.value)}
-          className="w-full rounded-lg border border-line bg-page py-2 pr-3 pl-9 placeholder:text-soft max-sm:text-base"
+          aria-label="Find a screen, or trace a lot or batch" placeholder="Find a screen or lot" autoComplete="off" value={q}
+          onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")}
+          className="w-full rounded-lg border border-line bg-page py-2 pr-8 pl-9 placeholder:text-soft max-sm:text-base"
         />
+        {q && <button type="button" aria-label="Clear the search" onClick={() => setQ("")} className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded text-soft hover:text-ink"><X size={15} /></button>}
       </form>
-      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 [scrollbar-color:#00000030_transparent] [scrollbar-width:thin]">
-        <Link href="/" aria-current={path === "/" ? "page" : undefined} className={item(path === "/")}><House size={17} aria-hidden className={path === "/" ? "text-brand" : ""} />Home</Link>
-        {built.map((m) => {
-          // The module you are in is open; from Home that is the first one.
-          if (m !== (current ?? built[0])) return <Link key={m.code} href={m.href!} className={`${item(false)} mt-3`}><m.icon size={17} aria-hidden />{m.name}</Link>;
-          const at = path.split("/")[2] ?? slug(m.screens![0]!.name);
-          return (
-            <div key={m.code}>
-              <p className="mt-3 px-2.5 font-semibold text-ink">{m.name}</p>
-              {[...new Set(m.screens!.map((s) => s.group))].map((g) => (
-                <div key={g} role="group" aria-label={g || m.name}>
-                  {g && <p className="px-2.5 pt-2 pb-0.5 text-xs text-soft">{g}</p>}
-                  {m.screens!.filter((s) => s.group === g).map((s) => {
-                    const here = m === current && (at === slug(s.name) || m.screens!.length === 1);
-                    const n = s.waiting?.who(me) && counts[m.code]?.[s.waiting.key];
-                    return (
-                      <Link key={s.name} href={`${m.href}/${slug(s.name)}`} aria-current={here ? "page" : undefined} className={item(here)}>
-                        <s.icon size={17} aria-hidden className={here ? "text-brand" : ""} />{s.name}
-                        {!!n && <span className="ml-auto rounded-full bg-sun px-1.5 text-xs leading-5 font-semibold text-rail">{n}<span className="sr-only"> waiting</span></span>}
-                      </Link>
-                    );
-                  })}
+      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto no-scrollbar overscroll-contain px-3 pb-3">
+        {asked.length ? (
+          <div role="group" aria-label="Search results">
+            <p className="px-2.5 pt-1 pb-1 text-xs text-soft">{hits.length ? "Screens" : "No screen has that name"}</p>
+            {hits.map((h, i) => (
+              <Link key={h.href} href={h.href} onClick={() => setQ("")} className={`${item(i === 0)} lg:py-1.5`}>
+                <h.icon size={17} aria-hidden className={i === 0 ? "text-brand" : ""} />
+                <span className="min-w-0"><span className="block truncate">{h.name}</span>{h.where && <span className="block truncate text-xs font-normal text-soft">{h.where}</span>}</span>
+              </Link>
+            ))}
+            <p className="px-2.5 pt-3 pb-1 text-xs text-soft">Lot or supplier batch</p>
+            <Link href={trace} onClick={() => setQ("")} className={`${item(!hits.length)} lg:py-1.5`}>
+              <ScanSearch size={17} aria-hidden className={!hits.length ? "text-brand" : ""} /><span className="min-w-0 truncate">Trace “{q.trim()}”</span>
+            </Link>
+            <p className="px-2.5 pt-3 text-xs text-soft">Enter opens the first one. Esc clears.</p>
+          </div>
+        ) : (
+          <>
+            <Link href="/" aria-current={path === "/" ? "page" : undefined} className={item(path === "/")}><House size={17} aria-hidden className={path === "/" ? "text-brand" : ""} />Home</Link>
+            {built.map((m) => {
+              // The module you are in is open; from Home that is the first one.
+              if (m !== (current ?? built[0])) return <Link key={m.code} href={m.href!} className={`${item(false)} mt-3`}><m.icon size={17} aria-hidden />{m.name}</Link>;
+              const at = path.split("/")[2] ?? slug(m.screens![0]!.name);
+              return (
+                <div key={m.code}>
+                  <p className="mt-3 px-2.5 font-semibold text-ink">{m.name}</p>
+                  {[...new Set(m.screens!.map((sc) => sc.group))].map((g) => (
+                    <div key={g} role="group" aria-label={g || m.name}>
+                      {g && <p className="px-2.5 pt-2 pb-0.5 text-xs text-soft">{g}</p>}
+                      {m.screens!.filter((sc) => sc.group === g).map((sc) => {
+                        const here = m === current && (at === slug(sc.name) || m.screens!.length === 1);
+                        const n = sc.waiting?.who(me) && counts[m.code]?.[sc.waiting.key];
+                        return (
+                          <Link key={sc.name} href={`${m.href}/${slug(sc.name)}`} aria-current={here ? "page" : undefined} className={item(here)}>
+                            <sc.icon size={17} aria-hidden className={here ? "text-brand" : ""} />{sc.name}
+                            {!!n && <span className="ml-auto rounded-full bg-sun px-1.5 text-xs leading-5 font-semibold text-rail">{n}<span className="sr-only"> waiting</span></span>}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          );
-        })}
+              );
+            })}
+          </>
+        )}
       </nav>
       <div className="border-t border-line p-2">
         <Menu

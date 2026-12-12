@@ -54,6 +54,7 @@ time and never touch `raycolors`.
 | `packages/db/tests/work-orders.test.ts` | The work order sheet's figures, worked out from real entries |
 | `packages/db/tests/store-gaps.test.ts` | Reorder levels, customer returns, trials, references on dispatch, washing colours |
 | `tests/e2e/day-at-ray.mjs` | End to end in a real browser: one working day, 41 steps, with a screenshot report (`npm run test:e2e`) |
+| `docs/test-plan.md` | The manual test roadmap: every login, phase by phase test cases with expected results, calculations to check, and a bug template |
 | `docs/presentation-guide.md` | The start-to-end script for showing the ERP to Ray Colors: who signs in, what to click, what they see, and how each figure is worked out |
 | `docs/demo-walkthrough.md` | How to present the ERP to Ray Colors, and where each box of the data map shows |
 | `docs/excel-store-comparison.md` | Ray Colors' own sheet against the Store module: what matches, and the gaps that were built |

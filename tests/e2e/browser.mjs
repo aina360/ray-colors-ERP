@@ -165,7 +165,7 @@ export async function openBrowser({ base, show = false, slow = 0, width = 1440, 
       await js(`$.put(document.querySelector("#username"), arg[0]); $.put(document.querySelector("#password"), arg[1]);`, [username, password]);
       await pause();
       await js(`document.querySelector("form button[type=submit]").click()`);
-      await until(`return location.pathname !== "/sign-in" || !!document.querySelector("[role=alert]")`, "sign-in to answer");
+      await until(`return location.pathname !== "/sign-in" || !!document.querySelector("[role=alert]")`, "sign-in to answer", 20000);
       await sleep(400);
       await settled();
       return js(`return location.pathname === "/sign-in" ? "refused: " + $.words(document.querySelector("[role=alert]")) : "in"`);
