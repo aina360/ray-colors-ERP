@@ -1,0 +1,9 @@
+.git
+.env
+.pgdata
+.claude
+**/node_modules
+**/.next
+tests/e2e/report
+tests/e2e/plan-report
+*.log

@@ -98,3 +98,4 @@ What their sheet does that the guide did not ask for, and how we read it (docs/e
 | Does a trial or R&D run need a work order? | No. It goes out to "Trial / R&D" with its reference, from any usable pool, by whoever keeps that pool |
 | Which movements need a reference? | Dispatch, sample and trial: the invoice, DC or trial number. A scrap or off-batch sale may go without, as the guide's rule 8 has it |
 | Washing categories | Their sheet sorts washing by colour. The demo adds White, Yellow, Brown, Violet and Blue beside the guide's four; Ray Colors adds the rest on Setup |
+| Must the bag count match the standard pack? | Not checked today: 1,000 kg of a 25 kg pack is accepted in 39 or 41 bags, because bags may not all weigh the same. Only impossible packing (more loose kg than the total) is refused. Ask Ray Colors whether a count that cannot fit the standard pack should be refused or only warned (found while testing, G4) |

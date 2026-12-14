@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "build": "npm run --prefix apps/web build",
+    "start": "node scripts/start.mjs",
     "db:demo": "node packages/db/scripts/demo.mjs",
     "db:start": "node packages/db/scripts/local-cluster.mjs start",
     "db:stop": "node packages/db/scripts/local-cluster.mjs stop",
@@ -16,6 +18,7 @@
     "db:sign-in": "node packages/db/scripts/give-sign-in.mjs",
     "test:acceptance": "npm run --prefix packages/db test",
     "typecheck": "npm run --prefix packages/db typecheck && npm run --prefix apps/api typecheck && npm run --prefix apps/web typecheck",
-    "test:e2e": "node tests/e2e/day-at-ray.mjs"
+    "test:e2e": "node tests/e2e/day-at-ray.mjs",
+    "test:plan": "node tests/e2e/test-plan.mjs"
   }
 }

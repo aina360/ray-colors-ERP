@@ -54,7 +54,11 @@ time and never touch `raycolors`.
 | `packages/db/tests/work-orders.test.ts` | The work order sheet's figures, worked out from real entries |
 | `packages/db/tests/store-gaps.test.ts` | Reorder levels, customer returns, trials, references on dispatch, washing colours |
 | `tests/e2e/day-at-ray.mjs` | End to end in a real browser: one working day, 41 steps, with a screenshot report (`npm run test:e2e`) |
-| `docs/test-plan.md` | The manual test roadmap: every login, phase by phase test cases with expected results, calculations to check, and a bug template |
+| `docs/test-plan.md` | The test roadmap: every login, phase by phase test cases with expected results, calculations to check, a bug template, and the findings. `npm run test:plan` runs it in a browser |
+| `docs/terms-explained.md` | Every page and every column on it (bays, counted, book, gap, allowed, reserved, free…), who enters, and the Excel it matches |
+| `docs/deploy-render.md` | Putting the ERP online on Render: one service on one port, the steps and commands, plans, and what to do if it fails |
+| `docs/screens-explained.md` | Every sidebar page: what it shows, where its data comes from, who fills it, and the Excel tab it replaces; plus how data flows in the Excel today |
+| `docs/store-explained.md` | The Store module for a newcomer: the pools, the flow, which Excel tab each screen replaces, and one test per tab |
 | `docs/presentation-guide.md` | The start-to-end script for showing the ERP to Ray Colors: who signs in, what to click, what they see, and how each figure is worked out |
 | `docs/demo-walkthrough.md` | How to present the ERP to Ray Colors, and where each box of the data map shows |
 | `docs/excel-store-comparison.md` | Ray Colors' own sheet against the Store module: what matches, and the gaps that were built |

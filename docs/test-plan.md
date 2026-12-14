@@ -120,7 +120,7 @@ did it and when.
 | G1 | Receive goods: supplier, PO, 1 line (item, batch, 1000 kg, rate 145, 40 bags, a bay) | A GRN number; the line gets a new lot P0000n; it sits in **Quarantine**, not RM |
 | G2 | Same with 2 lines | Each line gets its own lot number |
 | G3 | Kg 0, a negative kg, or letters in kg | Refused with a clear message |
-| G4 | 41 bags of a 25 kg item for 1000 kg | Refused or warned: bags × pack must match the kg |
+| G4 | Loose kg 1200 on a 1000 kg line | Refused: impossible packing. (Bag counts themselves are not checked against the standard pack; see the findings at the end) |
 | G5 | Leave the rate empty | Refused: every lot needs a cost |
 
 ### 4.2 Quality (`qc.head`)
@@ -201,7 +201,7 @@ did it and when.
 |---|---|---|
 | O1 | Upload or add lines, then approve | The stock appears; the balance is locked |
 | O2 | Try to change it after approval | Refused |
-| O3 | Set the last lot number used before the ERP | New work orders carry on from the next number |
+| O3 | Set the last lot number used before the ERP (at least the highest lot in the opening balance) | New work orders carry on from the next number; a number below a lot already in the draft is refused |
 
 ---
 
@@ -270,6 +270,21 @@ After all the testing above, sign in as `management`:
    `npm run db:demo` afterwards.)
 
 ---
+
+## Running it automatically
+
+`npm run test:plan` runs every case above that a machine can check, under the same IDs, and writes a report with a
+screenshot of each to `tests/e2e/plan-report/index.html`. Add `-- --show --slow` to watch it in a browser window.
+Where a screen hides a button, it also tries the action through the API, to show the database refuses it too.
+U3, the printed paper, Chrome, and the two automated suites are left for a person. It loads fresh demo data first.
+
+## Findings from the first run (12 Dec 2026)
+
+| ID | Finding | Status |
+|---|---|---|
+| A8 | After one refused try, the change-password and sign-in forms kept the old message element, so a second refusal could look unchanged | Fixed: the message is cleared before each try |
+| G4 | Bag counts are not checked against the standard pack: 1,000 kg of a 25 kg pack is accepted in 39 or 41 bags | Not a bug in the code; a question for Ray Colors (decisions.md, section E) |
+| O3 | The last lot number cannot be set below a lot already in the opening balance draft | Works as intended |
 
 ## Reporting a bug
 

@@ -147,6 +147,19 @@ export async function openBrowser({ base, show = false, slow = 0, width = 1440, 
     errors,
     js, until, sleep,
 
+    /** Pretends the window is this size, as on a phone. Call with no size to go back. */
+    async viewport(width, height, mobile = false) {
+      if (!width) await send("Emulation.clearDeviceMetricsOverride");
+      else await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+      await sleep(400);
+    },
+
+    /** Lays the page out as for printing ("print"), or back on screen (""). */
+    async media(kind) {
+      await send("Emulation.setEmulatedMedia", { media: kind });
+      await sleep(300);
+    },
+
     /** Shows the step box in a visible browser. Does nothing when headless. */
     async caption(text) {
       if (!show) return;

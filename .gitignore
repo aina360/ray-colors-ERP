@@ -10,3 +10,4 @@ next-env.d.ts
 
 # End-to-end test output
 tests/e2e/report/
+tests/e2e/plan-report/

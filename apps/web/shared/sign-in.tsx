@@ -42,6 +42,7 @@ export function SignIn() {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    setProblem(undefined);
     try {
       await act("auth/sign-in", { username, password });
       window.location.assign(nextPage());
@@ -104,6 +105,7 @@ export function ChangePassword({ first, onDone }: { first?: boolean; onDone: () 
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    setProblem(undefined);
     try {
       await act("auth/change-password", { current, next });
       onDone();
