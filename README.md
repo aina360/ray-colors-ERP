@@ -55,6 +55,7 @@ time and never touch `raycolors`.
 | `packages/db/tests/store-gaps.test.ts` | Reorder levels, customer returns, trials, references on dispatch, washing colours |
 | `tests/e2e/day-at-ray.mjs` | End to end in a real browser: one working day, 41 steps, with a screenshot report (`npm run test:e2e`) |
 | `docs/test-plan.md` | The test roadmap: every login, phase by phase test cases with expected results, calculations to check, a bug template, and the findings. `npm run test:plan` runs it in a browser |
+| `docs/deploy-vps.md` | Putting the ERP on the Hostinger VPS at erp.raymasterbatch.com: DNS, server setup, HTTPS, go-live, backups and updates |
 | `docs/terms-explained.md` | Every page and every column on it (bays, counted, book, gap, allowed, reserved, free…), who enters, and the Excel it matches |
 | `docs/deploy-render.md` | Putting the ERP online on Render: one service on one port, the steps and commands, plans, and what to do if it fails |
 | `docs/screens-explained.md` | Every sidebar page: what it shows, where its data comes from, who fills it, and the Excel tab it replaces; plus how data flows in the Excel today |
