@@ -129,6 +129,14 @@ chmod 440 /etc/sudoers.d/raycolors
 visudo -cqf /etc/sudoers.d/raycolors
 echo "30 1 * * * raycolors bash $APP/deploy.sh backup >/dev/null" > /etc/cron.d/raycolors
 
+# The other way to update: the server looks for new code itself. It needs no GitHub Actions, but runs no tests first.
+if [[ ! -f /etc/cron.d/raycolors-pull ]]; then
+  read -rp "Should the server check GitHub every 2 minutes, instead of using GitHub Actions? [y/N] " PULL
+  if [[ $PULL == [yY]* ]]; then
+    echo "*/2 * * * * raycolors bash $APP/deploy.sh auto >> $APP/deploy.log 2>&1" > /etc/cron.d/raycolors-pull
+  fi
+fi
+
 say "First deploy (building takes a few minutes)"
 as_app bash "$APP/deploy.sh"
 
@@ -164,7 +172,9 @@ else
 fi
 
 say "Access for GitHub Actions"
-if ! grep -q github-actions "$APP/.ssh/authorized_keys" 2>/dev/null; then
+if [[ -f /etc/cron.d/raycolors-pull ]]; then
+  echo "Not needed: the server checks GitHub itself. Leave DEPLOY_ENABLED unset on GitHub."
+elif ! grep -q github-actions "$APP/.ssh/authorized_keys" 2>/dev/null; then
   TMP=$(mktemp -d)
   ssh-keygen -q -t ed25519 -N "" -C github-actions -f "$TMP/key"
   # This key can do one thing only: run the deploy script.

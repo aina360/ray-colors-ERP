@@ -3,6 +3,8 @@
 #   GitHub Actions starts it over SSH after the tests pass (the key can run nothing else).
 #   By hand on the server:  sudo -u raycolors bash /opt/raycolors/deploy.sh
 #   Database copy only:     sudo -u raycolors bash /opt/raycolors/deploy.sh backup
+#   From cron, without GitHub Actions: deploy.sh auto  (quiet unless there is new code; a version
+#   that failed is not tried again)
 # The new version is built beside the running one, so a failed build changes nothing.
 # If it does not answer after the restart, the version before it is put back.
 set -Eeuo pipefail
@@ -38,7 +40,11 @@ main() {
   if [[ ${1:-} == backup ]]; then backup; return; fi
 
   exec 9>"$APP/.deploy.lock"
-  flock -w 900 9 || { echo "Another deploy is still running"; return 1; }
+  if [[ ${1:-} == auto ]]; then
+    flock -n 9 || return 0
+  else
+    flock -w 900 9 || { echo "Another deploy is still running"; return 1; }
+  fi
 
   git -C "$APP/repo" fetch --quiet --prune origin main
   local sha release previous
@@ -46,6 +52,7 @@ main() {
   release="$APP/releases/$sha"
   previous=""
   if [[ -L $APP/current ]]; then previous=$(readlink -f "$APP/current"); fi
+  if [[ ${1:-} == auto ]] && { [[ "$previous" == "$release" ]] || [[ $sha == "$(cat "$APP/.failed" 2>/dev/null)" ]]; }; then return 0; fi
   if [[ "$previous" == "$release" ]]; then echo "$sha is already live"; return 0; fi
 
   echo "Building $sha"
@@ -55,6 +62,7 @@ main() {
   ln -s "$APP/.env" "$release/.env"
   if ! (cd "$release" && corepack pnpm install --frozen-lockfile && npm run build); then
     rm -rf "$release"
+    echo "$sha" > "$APP/.failed"
     echo "Build failed. The running version is unchanged."
     return 1
   fi
@@ -64,6 +72,7 @@ main() {
   switch_to "$release"
   restart
   if ! healthy; then
+    echo "$sha" > "$APP/.failed"
     echo "$sha did not answer. See on the server: journalctl -u raycolors -n 80"
     if [[ -n "$previous" ]]; then
       switch_to "$previous"
@@ -75,6 +84,7 @@ main() {
   fi
 
   # The newest three versions are kept.
+  rm -f "$APP/.failed"
   ls -1dt "$APP"/releases/*/ | tail -n +4 | xargs -r rm -rf
   install -m 755 "$release/deploy/deploy.sh" "$APP/deploy.sh"
   echo "$sha is live"

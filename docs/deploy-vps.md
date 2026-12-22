@@ -51,6 +51,20 @@ or if an older Node is installed.
 
 ## 3. Switch on automatic deploys (once)
 
+There are two ways. The setup asks which.
+
+| | GitHub Actions (answer `n`) | The server checks itself (answer `y`) |
+|---|---|---|
+| Tests before going live | yes | **no**: only that it builds and starts |
+| Needs | GitHub billing in order | nothing more |
+| Goes live | after the tests, a few minutes | within 2 minutes, plus the build |
+
+With the second way there is nothing to do on GitHub. Its log is `/opt/raycolors/deploy.log`. To change to
+Actions later: `rm /etc/cron.d/raycolors-pull`, then run the setup again.
+
+**For GitHub Actions:**
+
+
 At the end the script prints four values. On GitHub: repository → **Settings** → **Secrets and variables**
 → **Actions**.
 
