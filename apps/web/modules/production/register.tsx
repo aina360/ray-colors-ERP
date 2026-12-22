@@ -4,11 +4,11 @@
 import { Link2, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { day, isNegative, isZero, keeps, kg, rupees, sumKg, time, wholeRupees, type Row } from "../../shared/lib";
-import type { ScreenProps } from "../../shared/module-page";
+import { addKg, day, isNegative, isZero, keeps, kg, rupees, sumKg, time, wholeRupees, type Row } from "../../shared/lib";
+import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, More, Panel, Table, useFind, type Choice, type Field } from "../../shared/ui";
-import { bayOptions, packing, picked, PickTable, reason } from "../store/common";
+import { bayOptions, FreeStock, packing, picked, PickTable, reason } from "../store/common";
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -87,7 +87,16 @@ export function Register({ data, open }: ScreenProps) {
       title: `Issue to lot ${w.lot_no}`, wide: true, action: "store/issue-materials", button: "Issue", done: `Issued to lot ${w.lot_no}`,
       about: <>{w.product_name}, {kg(w.planned_kg)} kg required. Issued so far: <b className="text-ink">{kg(w.issued_kg)} kg</b>.{held.length > 0 && <> Still reserved for it: {held.map((r) => `${kg(r.open_kg)} kg ${r.item_name}`).join(", ")}.</>}</>,
       fields: [{ name: "material", label: "Material", type: "select", options: materials.map(([value, label]) => ({ value, label })), initial: held[0] && `${held[0].item_id}|${held[0].pool}`, hint: "RM, finished goods for rework, washing, rejection and the rest. You can change this and keep what you have already entered." }, { ...reason, initial: "Issue to production" }],
-      extra: (v, set) => <PickTable rows={usable.filter((s) => `${s.item_id}|${s.pool}` === v.material || v[`kg:${s.location_id}`])} values={v} set={set} empty="None in stock." />,
+      extra: (v, set) => {
+        const [item, pool] = (v.material ?? "").split("|");
+        const row = data["item-stock"]!.find((r) => String(r.item_id) === item && r.pool === pool);
+        const own = addKg(held.filter((r) => String(r.item_id) === item && r.pool === pool).map((r) => r.open_kg));
+        const take = addKg(picked(v).map((l) => l.kg));
+        return <>
+          <FreeStock row={row} own={own} take={take} />
+          <PickTable rows={usable.filter((s) => `${s.item_id}|${s.pool}` === v.material || v[`kg:${s.location_id}`])} values={v} set={set} empty="None in stock." />
+        </>;
+      },
       body: (v) => ({ workOrderId: w.id, reason: v.reason, lines: picked(v) }),
     });
   };
@@ -114,6 +123,7 @@ export function Register({ data, open }: ScreenProps) {
         { name: "itemId", label: "Raw material", type: "select", options: data.items!.filter((i) => i.item_type === "RM").map((i) => ({ value: i.id, label: i.item_name })) },
         { name: "kg", label: "Kg", type: "kg" },
       ],
+      extra: (v) => <FreeStock row={data["item-stock"]!.find((r) => String(r.item_id) === v.itemId && r.pool === "RM")} take={v.kg} />,
       body: (v) => ({ ...v, workOrderId: w.id }),
     });
   const end = (w: Row, status: "closed" | "cancelled") =>
@@ -124,8 +134,9 @@ export function Register({ data, open }: ScreenProps) {
       body: (v) => ({ ...v, workOrderId: w.id, status }),
     });
 
+  useStart({ order: me.is_head && create });
   const actions = (w: Row): Choice[] => {
-    if (w.status !== "open") return [];
+    if (w.status !== "open" || (!me.is_head && me.pools_handled.length === 0)) return [];
     const list: Choice[] = [{ label: "Issue material", onClick: () => issue(w) }];
     if (outPools.length) list.push({ label: "Production and material back", onClick: () => output(w) });
     list.push({ label: "Reserve material", onClick: () => reserve(w) });
@@ -170,6 +181,10 @@ export function Register({ data, open }: ScreenProps) {
 
 // ------------------------------------------------------------------ the sheet
 
+/** Where the Lab stands with a lot. Only products with QC parameters have an answer. */
+const LAB_QC: Record<string, { label: string; tone: "plain" | "good" | "warn" | "bad" }> = {
+  none: { label: "Not asked", tone: "warn" }, testing: { label: "In the Lab", tone: "plain" }, ok: { label: "Passed", tone: "good" }, failed: { label: "Failed", tone: "bad" },
+};
 type Col = { key: string; label: string; n?: boolean; cell: (w: Row) => ReactNode; foot?: (total: (k: string) => string) => ReactNode };
 const groups: { name: string; cols: Col[] }[] = [
   {
@@ -194,6 +209,7 @@ const groups: { name: string; cols: Col[] }[] = [
       { key: "final_pending_kg", label: "Final pending", n: true, cell: (w) => <b>{kg(w.final_pending_kg)}</b>, foot: (t) => kg(t("final_pending_kg")) },
       { key: "card", label: "Job card", cell: (w) => <Link href={`/production/card/${w.id}`} className="inline-grid place-items-center rounded-md p-1 text-brand hover:bg-brand-soft" aria-label={`Job card for lot ${w.lot_no}`}><Link2 size={16} aria-hidden /></Link> },
       { key: "status", label: "Status", cell: (w) => { const s = standing(w); return <Badge tone={s.tone}>{s.label}</Badge>; } },
+      { key: "lab_qc", label: "Final QC", cell: (w) => { const q = LAB_QC[w.lab_qc as string]; return q ? <Link href={`/lab/requests?record=${w.lot_no}`}><Badge tone={q.tone}>{q.label}</Badge></Link> : "–"; } },
     ],
   },
   {

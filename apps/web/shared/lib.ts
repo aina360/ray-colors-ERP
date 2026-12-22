@@ -1,10 +1,12 @@
 export type Row = Record<string, any>;
 /** The signed-in person. The database decides what they may do; the screens use this only to leave out what would be refused. */
 export type Person = {
-  id: string; name: string; username: string; must_change_password: boolean; position_name: string;
+  id: string; name: string; username: string; must_change_password: boolean; position_code: string; position_name: string;
   is_head: boolean; is_management: boolean; can_release_qc: boolean; pools_handled: string[];
 };
 export const keeps = (p: Person, pool: string) => p.is_head || p.pools_handled.includes(pool);
+/** Management, or one of these positions. The same rule as the database's _require_position. */
+export const isOneOf = (p: Person, ...codes: string[]) => p.is_management || codes.includes(p.position_code);
 
 export class ApiError extends Error {
   constructor(message: string, readonly code: string, readonly field?: string) {

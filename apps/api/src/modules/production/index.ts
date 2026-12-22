@@ -39,8 +39,8 @@ export const production: ApiModule = {
   lists: {
     waiting: `SELECT count(*) FILTER (WHERE status = 'open' AND target_date < (now() AT TIME ZONE 'Asia/Kolkata')::date AND final_pending_kg > 0)::int AS late
           FROM work_order_register`,
-    register: `SELECT r.*, r.target_date::text AS target_date, u.name AS created_by_name
-          FROM work_order_register r JOIN app_users u ON u.id = r.created_by ORDER BY r.id DESC LIMIT 1000`,
+    register: `SELECT r.*, r.target_date::text AS target_date, u.name AS created_by_name, q.qc AS lab_qc
+          FROM work_order_register r JOIN app_users u ON u.id = r.created_by LEFT JOIN lab_lot_status q ON q.work_order_id = r.id ORDER BY r.id DESC LIMIT 1000`,
     outputs: `SELECT o.movement_id, o.work_order_id, o.wo_no, o.lot_no, o.pool, o.qty_kg, o.bags, o.reason, o.moved_at, u.name AS recorded_by,
           g.godown_name, b.name AS bay FROM work_order_outputs o ${place} JOIN app_users u ON u.id = o.user_id ORDER BY o.movement_id DESC LIMIT 500`,
     changes: `SELECT c.id, c.work_order_id, c.field, c.old_value, c.new_value, c.reason, c.changed_at, u.name AS changed_by

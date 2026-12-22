@@ -7,7 +7,7 @@ import { z } from "zod";
 import { checkPassword, hashPassword, passwordProblem, temporaryPassword } from "./password.ts";
 
 export type Person = {
-  id: string; name: string; username: string; must_change_password: boolean; position_id: string; position_name: string;
+  id: string; name: string; username: string; must_change_password: boolean; position_id: string; position_code: string; position_name: string;
   is_head: boolean; is_management: boolean; can_release_qc: boolean; pools_handled: string[];
 };
 declare global {

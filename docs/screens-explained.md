@@ -87,20 +87,25 @@ movement, and both stay on record.
 
 # Part 2. Page by page
 
+**The layout** follows the Paces admin dashboard the client liked, in the colours of the RAY logo. The dark purple menu on the left has one group for each module (Store, Sales, Setup): click a module to fold its pages open or shut, and the one you are in is open. A module with a single page (Work orders) is a plain link, and a yellow number beside a module or page is what waits for you. At the top of the menu a "Search modules" box narrows the list as you type, and the round arrow on its edge folds the whole menu away (the round button in the top bar brings it back). The white bar across the top has a back arrow, the search (Ctrl+K jumps to it), the dark **Add** button (it opens New entry), a tick-list icon with the number of things waiting for you, a bell, and your account (change password, sign out). **The bell shows sample notifications only**; nothing in it comes from the database yet. Each page shows where you are at the top right, for example Ray Colors > Sales > Dispatches. On a phone the menu folds away behind the round button.
+
 The sidebar has these groups:
 
 ```
 Home
 Store
-  Every day   Stock · Goods inward · Customer returns · Quality · Transfers
+  Every day   Stock · Goods inward · Customer returns · Quality · Transfers · Out and back
   Control     Corrections · Audits
   Look up     Trace · Godowns · Movements · Reports
   Once only   Opening balance
 Work orders
-Setup         Items · Godowns · Washing categories · People · Positions
+Sales         Sales orders · Dispatches · Gate · Parties
+Setup         Items · Godowns · Washing categories · Job workers · People · Positions
 ```
 
 A small yellow number beside a page means something there is waiting for you.
+
+**New entry** (the button in the top bar) lists everything the signed-in person may add, grouped by module: receive goods, a transfer, a work order, a sales order, a party, an item and so on. Choosing one goes to the right screen with its form already open. Management sees all of it; KD Office sees no button because it has nothing to enter yet. What is listed comes from the person's position, so changing a position in Setup changes the list.
 
 ### How to read each page below
 
@@ -114,8 +119,9 @@ A small yellow number beside a page means something there is waiting for you.
 ## Home
 
 - **Shows:**
-  - four totals: all stock, value at cost, in transit, non-moving;
-  - three charts: stock value by kind, moving and non-moving, open work orders by status;
+  - a greeting with a button down to what waits for you;
+  - four totals, each with a line of context: **free stock** (the stock in the godowns less what work orders have reserved), value at cost, in transit, non-moving;
+  - charts: a ring of stock value by kind, an area chart of kg moved each day (last 14 days), columns of moving against non-moving stock, open work orders by status, open sales orders (dispatched against balance) and stock by pool; every mark has a tooltip with its exact figure;
   - **Waiting for you**: your own to-do list;
   - stock by pool, age of stock, and the latest movements.
 - **Data comes from:** every movement, worked out when you open it. Waiting for you comes from corrections,
@@ -169,12 +175,13 @@ A small yellow number beside a page means something there is waiting for you.
   - **In Quarantine:** what waits for QC, with its lot, batch, GRN and supplier.
   - **Decisions:** the last 100 decisions.
 - **Data comes from:** Goods inward (what arrived), then the QC decisions made here.
-- **Who fills it:** only the **QC Head** (a position marked "Decides for QC").
+- **Who fills it:** a position marked "Decides for QC": the QC Head, Technical Head, Lab Incharge and Management.
+- **With the Lab:** if the item has QC parameters, its request is shown here, and **Clear** appears only once the Lab has passed it.
   - **Clear**: part or all of the lot moves to RM, keeping its lot number, batch and cost.
   - **Hold**: it stays in Quarantine, with the reason.
   - **Reject**: it goes back to the supplier. It does **not** go into Rejection.
 - **Excel today:** none. This is a new step: their sheet has no QC for raw material. Their QC tabs test
-  finished goods, which is for the QC module later.
+  finished goods, which the Lab module does.
 
 ### Transfers
 - **Shows:** each transfer with its challan (DC) number, vehicle, from and to godown, kg sent and received,
@@ -188,6 +195,20 @@ A small yellow number beside a page means something there is waiting for you.
   - On receipt, any shortfall is posted with its note.
   - If it is not received within 24 hours, an alert is raised.
 - **Excel today:** **Unit Transfers**, which has no receive step, so a loss on the way is never noticed.
+
+### Out and back
+- **Shows:** material sent out that should come back: **job work** (to a job worker for a process) and
+  **returnables** (drums, material sent for testing). Each line shows what was sent, what came back, the
+  process loss, what is still out and when it is due. Late ones are marked.
+- **Data comes from:** **Job work** or **Returnable** (pick the lots like a transfer), then **Receive** on the
+  row. A head can **Close** one that will not come back.
+- **Who fills it:** whoever keeps that pool sends and receives. Only a head closes.
+- **What happens:**
+  - While away, the material is in **Out to come back**: in no godown, still counted in stock, value and trace.
+  - What comes back goes into **the same lot**. Process loss is written off with its note.
+  - Job work feeds the **ITC-04** register in Reports, with **Download CSV**.
+- **Excel today:** none in the Store sheet. It comes from Ray Colors' dispatch design (job work outwards,
+  returnable misc outwards and the ITC-04 report).
 
 ## Store: Control
 
@@ -239,10 +260,12 @@ A small yellow number beside a page means something there is waiting for you.
 
 ### Reports
 - **Shows:**
-  - **Needs attention:** late transfers, corrections waiting, and stock that does not agree with its movements.
+  - **Needs attention:** late transfers, corrections waiting, reorder, job work or returnables past their date, and stock that does not agree with its movements.
   - **Minimum levels:** free stock against the minimum; Reorder.
   - **In transit.**
-  - **Stock value** at cost, per pool and godown.
+  - **Out to come back:** job work and returnables still away, the latest first.
+  - **ITC-04 job work register:** sent, received back, process loss and written off, with **Download CSV**.
+  - **Stock value** at cost, per pool and godown, plus in transit and out to come back.
   - **Age of stock**, and non-moving.
   - **Differences:** found and lost kg, by item and by who raised them.
   - **Reserved material used elsewhere.**
@@ -297,8 +320,25 @@ A small yellow number beside a page means something there is waiting for you.
 | **Items** | Code, name, type (RM, Chips, Packing, FG), standard pack (kg per bag), minimum level, reorder qty, in use | A **head** adds or changes. The standard pack cannot change later | Material and Product Code lists; the Min level and Reorder qty columns |
 | **Godowns** | Godowns and the bays inside them | A **head**. A godown that still holds stock cannot be switched off | "Unit 1 / Unit 2 / Unit 3" |
 | **Washing categories** | The colours washing is sorted by | A **head** | The colour Remark in Washing Stock |
+| **Job workers** | Name, GSTIN, state and address of each job worker | A **head** | The job worker list in their dispatch design |
 | **People** | Who can sign in, their position, last sign-in | **Management** only. A new person gets a temporary password, shown once | none: anyone with the form link can enter |
 | **Positions** | For each position: which pools it keeps, whether it is a head, whether it decides for QC | **Management** only | none |
+
+---
+
+## Lab
+
+Every QC request, from asking for it to the locked report. The design and the reasons are in docs/lab-design.md.
+
+| Screen | Shows | Who fills it |
+|---|---|---|
+| **Requests** | Every request and where it stands: Received, Allocated, Testing, To review, Passed, Failed. Open one to allocate its tests, give the final readings, lock it, correct, retest, release on deviation or print the report | Production and Purchase ask; the Lab Incharge does the rest. Goods received ask by themselves |
+| **My tests** | The tests given to you, in order, with what they must give | The operator: **Start**, then **Done** with a reading or only "done" |
+| **Queue** | What each operator has to do next, and how long it takes | The lab sets the order with the arrows |
+| **QC parameters** | What each product and raw material must measure. An item with parameters needs the Lab's pass before it is cleared or loaded | Lab Incharge, Technical Head, KD Office |
+| **Tests** | Each test with its machine, minutes and the operators who may do it | The same |
+
+- **Excel today:** Productwise QC Specification, QC Reports and QC Report Print.
 
 ---
 
@@ -306,8 +346,7 @@ A small yellow number beside a page means something there is waiting for you.
 
 | Module | Excel tabs it will take over |
 |---|---|
-| Sales / Dispatch | Sales Orders, SO Price Tracker, Dispatch (today only the invoice number is kept when FG is dispatched) |
-| QC | Productwise QC Specification, QC Reports, QC Report Print |
+| Sales, the rest | SO Price Tracker, samples, misc outwards, courier. Orders and dispatch are built: see docs/sales-explained.md |
 | Production planning | Production Planning |
 | Purchase, Costing | Raw Material Price, Price, Product Recipe |
 | Not looked at yet | Review Sheet, All Okay WO |

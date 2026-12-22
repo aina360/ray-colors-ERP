@@ -105,7 +105,7 @@ This often confuses people, so it is worth saying plainly:
 | Excel tab | Where it will go |
 |---|---|
 | Sales Orders, SO Price Tracker | Sales module (later) |
-| Dispatch | Partly built: Stock → Move or send out → Dispatch, with the invoice number. Party, price, freight and commission come with the Sales module |
+| Dispatch | Now in the Sales module (docs/sales-explained.md): order, plan, load, invoice, gate. Price, freight and commission are not built |
 | Production Planning | Production planning module (later) |
 | Productwise QC Specification, QC Reports, QC Report Print | QC module (later). Store only has the clear, hold or reject decision |
 | Review Sheet, All Okay WO | Not looked at yet. They are not part of Store |
@@ -138,7 +138,7 @@ Each test follows the material one step further. Do them in this order.
 - **Sign in as:** `rm.incharge`
 - **Go to:** Store → Goods inward → **Receive goods**
 - **Type:** Supplier `Test Supplier`, PO `PO-TEST-1`; line: Item `Phthalo Blue`, Supplier batch `TB-01`,
-  Kg `1000`, Landed rate `850`, Bags `40`, Put in `Demo Godown 1 / Bay C` → **Receive**
+  Kg `1000`, Landed rate `850`, Bags `40`, Put in `Unit 1 / Bay C` → **Receive**
 - **Check:** a GRN number appears, and the line gets a lot number such as **P00004**.
   Store → Stock → **Quarantine** tile shows 1,000 kg of it. The RM tile does **not** yet.
 - **Compare with Excel:** the tab's Inward Invoice Number and Inward Quantity. The ERP also keeps the
@@ -171,9 +171,9 @@ Each person enters only what goes into their own box:
 
 | Sign in as | Enter on your row → ⋯ → Production and material back | Excel column |
 |---|---|---|
-| `fg.incharge` | What `FG`, Kg `960`, Put in `Demo Godown 3 / Bay A` | Final production |
-| `wr.incharge` | What `WASHING`, Kg `20`, Put in `Demo Godown 3 / Bay B` | Washing |
-| `obr.incharge` | What `SCRAP`, Kg `12`, Put in `Demo Godown 3 / Bay C` | Waste/Scrap |
+| `fg.incharge` | What `FG`, Kg `960`, Put in `Unit 3 / Bay A` | Final production |
+| `wr.incharge` | What `WASHING`, Kg `20`, Put in `Unit 3 / Bay B` | Washing |
+| `obr.incharge` | What `SCRAP`, Kg `12`, Put in `Unit 3 / Bay C` | Waste/Scrap |
 
 - **Check** (sign in as `prod.head`, Work orders, scroll the row right):
   - Completed **960**
@@ -190,12 +190,12 @@ Each person enters only what goes into their own box:
 
 ### Test 7. Finished Goods
 - **Sign in as:** anyone. Go to Store → Stock → **FG** tile.
-- **Check:** your lot with 960 kg, in Demo Godown 3. This replaces the Finished Goods summary tab, without
+- **Check:** your lot with 960 kg, in Unit 3. This replaces the Finished Goods summary tab, without
   formulas: the number is the sum of the movements.
 
 ### Test 8. Unit Transfers → Send and Receive
 - **Sign in as:** `fg.incharge`. Stock → FG → your lot → ⋯ → **Send to another godown**:
-  To `Demo Godown 2 / Bay A`, Kg `500`, Vehicle `GJ-05-AB-1234` → **Send**
+  To `Unit 2 / Bay A`, Kg `500`, Vehicle `GJ-05-AB-1234` → **Send**
 - **Check:** a **challan (DC) number**, and 500 kg **in transit**. That 500 kg is in neither godown until it
   is received.
 - **Sign in as:** `dispatch`. Store → Transfers → **Receive**: Kg `498`, Note `One bag torn`
@@ -217,7 +217,7 @@ Each person enters only what goes into their own box:
   - Product `White Masterbatch W-70`
   - Lot number it went out with: your lot from Test 3
   - Kg received back `25`
-  - Put in `Demo Godown 3 / Bay C`
+  - Put in `Unit 3 / Bay C`
   - Reason `Shade off`
   - Reuse or reprocess instructions `Use 5% in next white batch`
 - **Check:**
@@ -230,6 +230,26 @@ Each person enters only what goes into their own box:
 - **Sign in as:** `rm.head`. Setup → Items → Phthalo Blue → **Change**: Minimum level `5000`, Reorder `2000`.
 - **Check:** Store → Reports → **Minimum levels** shows Phthalo Blue as **Reorder**. Home shows it too.
   These are the Min level, Status and Reorder qty columns of the RM Stock tab.
+
+### Test 11b. (new) Job work and returnables → Out and back
+This comes from Ray Colors' own dispatch design, not from a Store tab. Their Excel has nowhere to keep
+material that leaves and is expected back.
+- **Sign in as:** `rm.incharge`. Store → **Out and back** → **Job work**.
+  Job worker `Demo Pulverisers`, Process `Pulverising`, HSN `3206`, From godown `Unit 1`, then 100 kg
+  against a Zinc Stearate or Phthalo Blue lot → **Send**.
+- **Check:**
+  - The bay has 100 kg less, but Stock still counts it: Reports → **Stock value** has a row "Out to come back".
+  - Trace that lot: it says where the 100 kg is and with whom.
+- **Then:** the same row → **Receive**: Kg back `97`, Put in `Unit 1 / Bay C`, Their challan `JW-501`,
+  Process loss `3`, Note `Fines lost` → **Receive**. The 97 kg is back **in the same lot**.
+- **Check:** Reports → **ITC-04 job work register** lists Sent 100, Received 97 and Process loss 3, with the job
+  worker's GSTIN and state. **Download CSV** gives the accountant the same rows.
+- **Also try:**
+  - **Returnable**: Going to `Test Lab`, Why `Sent for testing`, Back by tomorrow. After that date it shows as
+    late on Home and in Reports → **Out to come back**.
+  - `rm.head` → **Close** an outward that will not come back: what is still out is written off, with the reason.
+  - `rm.incharge` cannot Close; and cannot send from a pool they do not keep.
+  - A new job worker is added in Setup → **Job workers** (a head only).
 
 ### Test 12. DashBoard → Home
 - **Sign in as:** `management`, open **Home**.

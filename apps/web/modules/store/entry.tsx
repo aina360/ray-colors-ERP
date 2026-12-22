@@ -2,7 +2,7 @@
 // Stock entering the books: goods inward, quality check and the opening balance.
 import { Plus } from "lucide-react";
 import { ApiError, day, days, isZero, keeps, kg, rupees, time, type Row } from "../../shared/lib";
-import type { ScreenProps } from "../../shared/module-page";
+import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, Panel, Table, useFind } from "../../shared/ui";
 import { bayOptions, packing } from "./common";
@@ -28,6 +28,7 @@ export function CustomerReturns({ data, open, go }: ScreenProps) {
       ],
       body: (v) => v,
     });
+  useStart({ return: keeps(me, "REJECTION") && receive });
   return (
     <Panel action={<>{find}{keeps(me, "REJECTION") && <Button tone="main" onClick={receive}><Plus size={16} aria-hidden />Receive a return</Button>}</>}>
       <Table head={["Return", "Party", "Product", "Reason", { n: "Kg back" }, { n: "Used" }, "Used in lot"]} empty={data["customer-returns"]!.length ? "Nothing matches." : "No customer returns yet."}>
@@ -76,6 +77,7 @@ export function GoodsInward({ data, open, go }: ScreenProps) {
       },
       body: (v, lines) => ({ ...v, lines }),
     });
+  useStart({ receive: keeps(me, "QUARANTINE") && receive });
   return (
     <Panel action={<>{find}{keeps(me, "QUARANTINE") && <Button tone="main" onClick={receive}><Plus size={16} aria-hidden />Receive goods</Button>}</>}>
       <Table head={["Receipt", "Supplier", "Material", "Batch", { n: "Received" }, { n: "Cleared" }, { n: "Held" }, { n: "Rejected" }, { n: "Rate" }]} empty={data["goods-inward"]!.length ? "Nothing matches." : "Nothing received yet."}>
@@ -104,6 +106,8 @@ export function GoodsInward({ data, open, go }: ScreenProps) {
 export const LotLink = ({ lot, go }: { lot: string; go: ScreenProps["go"] }) => (
   <button type="button" className="block text-left text-xs whitespace-nowrap text-soft underline underline-offset-2 hover:text-brand" onClick={() => go("Trace", lot)}>Lot {lot}</button>
 );
+
+const LAB_SAYS: Record<string, string> = { passed: "passed in the Lab", failed: "failed in the Lab", released: "accepted on deviation" };
 
 export function Quality({ data, open, go }: ScreenProps) {
   const { me } = useMe();
@@ -141,11 +145,12 @@ export function Quality({ data, open, go }: ScreenProps) {
               <td className="whitespace-nowrap">{s.godown_name} / {s.sub_location_name}</td>
               <td className="num font-semibold">{kg(s.qty_kg)}</td>
               <td className="num">{days(s.age_days)}</td>
-              <td>{s.held_note ? <>{s.held_note}<span className="block text-xs text-soft">{s.held_by}</span></> : <span className="text-soft">Not tested yet</span>}</td>
+              <td>{s.held_note ? <>{s.held_note}<span className="block text-xs text-soft">{s.held_by}</span></> : <span className="text-soft">{s.lab_no ? "" : "Not tested yet"}</span>}
+                {s.lab_no && <a href={`/lab/requests?record=${s.lab_no}`} className="block whitespace-nowrap text-brand hover:underline">{s.lab_no}: {LAB_SAYS[s.lab_status as string] ?? "with the Lab"}</a>}</td>
               <td>
                 {me.can_release_qc && (
                   <div className="flex justify-end gap-1.5">
-                    <Button small tone="main" onClick={() => clear(s)}>Clear</Button>
+                    {(!s.lab_no || ["passed", "released"].includes(s.lab_status)) && <Button small tone="main" onClick={() => clear(s)}>Clear</Button>}
                     <Button small onClick={() => hold(s)}>Hold</Button>
                     <Button small tone="danger" onClick={() => reject(s)}>Reject</Button>
                   </div>

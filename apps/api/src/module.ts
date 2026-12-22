@@ -2,8 +2,11 @@
 import { z } from "zod";
 
 export type Action = { input: z.ZodType; sql: string; args: (i: any) => unknown[] };
-/** Read-only SQL. params names the values it takes from the address, in order: ?lot=00012 */
-export type List = string | { sql: string; params: string[] };
+/**
+ * Read-only SQL. params names the values it takes from the address, in order: ?lot=00012
+ * personal: the database must know who is asking, because what they get depends on it.
+ */
+export type List = string | { sql: string; params?: string[]; personal?: true };
 export type ApiModule = {
   /** Part of the address: /api/<code>/<name> */
   code: string;

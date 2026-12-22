@@ -79,7 +79,7 @@ Not built yet:
 
 - **Material requests.** The issue's `request_line` waits for the material request screen. Today material is issued straight against the work order.
 - **Alerts by WhatsApp or email.** For now, alerts show on Home and Reports.
-- **Dispatch against a sales order.** Finished goods leave stock from Store → Stock → Move or send out → Dispatch, with the invoice number. Sales orders, party, price, freight and commission (their Sales Orders and Dispatch sheets) belong to the Sales / Dispatch module.
+- **Dispatch against a sales order.** Now built in the Sales module (docs/sales-explained.md): order, plan, load, invoice and gate. Price, freight and commission are not built yet.
 
 ## The story to tell
 

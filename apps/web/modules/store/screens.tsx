@@ -2,7 +2,7 @@
 import { ArrowLeftRight, Move, Plus, Printer, Scale, Tag } from "lucide-react";
 import { useState } from "react";
 import { day, days, isNegative, isZero, keeps, kg, rupees, time, type Row } from "../../shared/lib";
-import type { ScreenProps } from "../../shared/module-page";
+import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, Modal, More, Panel, Table, useFind, type Values } from "../../shared/ui";
 import { bayOptions, packing, picked, PickTable, reason, spot } from "./common";
@@ -209,7 +209,7 @@ export function Transfers({ data, open }: ScreenProps) {
       title: "New transfer", wide: true, action: "store/send-transfer", button: "Send", done: "Sent. It is now in transit until received",
       fields: [
         { name: "from", label: "From", type: "select", options: godowns },
-        { name: "to", label: "To", type: "select", options: bayOptions(data.places!).reverse() },
+        { name: "to", label: "To unit and bay", type: "select", options: bayOptions(data.places!).reverse(), hint: "The challan goes from one unit to another. The bay is only where the receiving unit puts it." },
         { name: "vehicleNo", label: "Vehicle no.", optional: true }, reason,
         { name: "find", label: "Find item or lot", optional: true },
       ],
@@ -232,8 +232,10 @@ export function Transfers({ data, open }: ScreenProps) {
       ],
       body: (v) => ({ ...v, transferId: t.transfer_id, lineId: t.line_id }),
     });
+  const sends = me.is_head || me.pools_handled.length > 0;
+  useStart({ transfer: sends && send });
   return (
-    <Panel action={<>{find}{(me.is_head || me.pools_handled.length > 0) && <Button tone="main" onClick={send}><Plus size={16} aria-hidden />New transfer</Button>}</>}>
+    <Panel action={<>{find}{sends && <Button tone="main" onClick={send}><Plus size={16} aria-hidden />New transfer</Button>}</>}>
       <Table head={["Challan", "Material", "From and to", { n: "Sent" }, { n: "Received" }, { n: "Short" }, "Status", ""]} empty={data.transfers!.length ? "Nothing matches." : "No transfers yet."}>
         {rows.map((t) => (
           <tr key={t.line_id}>

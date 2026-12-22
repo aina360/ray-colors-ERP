@@ -6,7 +6,7 @@
 //   rc_app     what the API signs in as: it can read, and change stock only through the database's functions
 //   rc_report  read-only
 // Their passwords come from RC_OWNER_PASSWORD, RC_APP_PASSWORD and RC_REPORT_PASSWORD.
-// Then it brings the tables up to date, adds the master data once, and, when LOAD_DEMO_DATA is
+// Then it brings the tables up to date, adds any master data that is missing, and, when LOAD_DEMO_DATA is
 // "true", the sample people and stock once (everyone's password is DEMO_PASSWORD).
 //
 // With no DATABASE_URL (this computer), nothing is done: the local database is set up by npm run db:start.
@@ -71,14 +71,10 @@ export async function prepareDatabase() {
   const ownerUrl = address(hostUrl, "rc_owner", passwords.rc_owner);
   console.log(migrate(ownerUrl).trim() || "Database tables are up to date");
 
-  const counts = await withClient(ownerUrl, async (db) => (await db.query(
-    "SELECT (SELECT count(*) FROM positions)::int AS positions, (SELECT count(*) FROM app_users)::int AS people",
-  )).rows[0]);
-  if (counts.positions === 0) {
-    await seed(ownerUrl);
-    console.log("Master data added");
-  }
-  if (counts.people === 0) {
+  // The master data only adds what is missing, so new positions reach a database that is already running.
+  await seed(ownerUrl);
+  const people = await withClient(ownerUrl, async (db) => (await db.query("SELECT count(*)::int AS n FROM app_users")).rows[0].n);
+  if (people === 0) {
     if (process.env.LOAD_DEMO_DATA === "true") console.log(await loadDemoData(ownerUrl, required("DEMO_PASSWORD")));
     else console.log("No one can sign in yet. Give Management a sign-in with npm run db:sign-in.");
   }

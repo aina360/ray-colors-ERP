@@ -62,8 +62,8 @@ beforeAll(async () => {
 afterAll(async () => {
   const { rows } = await app.query("SELECT * FROM stock_mismatches");
   // Put back what the stand-ins changed, so the other test files see the real store.
-  await owner.query("UPDATE doc_types SET on_reverse = NULL WHERE code = 'dispatch'");
-  await owner.query("UPDATE pool_routes SET via = NULL WHERE doc_type = 'dispatch'");
+  await owner.query("UPDATE doc_types SET on_reverse = '_dispatch_on_reverse' WHERE code = 'dispatch'");
+  await owner.query("UPDATE pool_routes SET via = 'Sales → Dispatch' WHERE doc_type = 'dispatch'");
   await owner.query("DROP FUNCTION demo_close_work_order, demo_reserve, demo_dispatch, demo_on_reverse");
   await owner.query("DROP TABLE demo_closures, demo_dispatches");
   await closePools();

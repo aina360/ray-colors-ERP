@@ -1,0 +1,336 @@
+// Who can enter what. Three browsers side by side, none needing what another one enters:
+//   one signs in as each of the 20 people, opens New entry and chooses everything in it;
+//   one saves an entry of every kind as Management alone;
+//   one tests Sales against the columns of Ray Colors' Sales Orders and Dispatch sheets, with made-up names.
+//
+//   npm run test:entries        needs the app running (npm run dev). It loads fresh sample data first.
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { openBrowser } from "./browser.mjs";
+
+const root = path.resolve(import.meta.dirname, "../..");
+process.loadEnvFile(path.join(root, ".env"));
+const base = process.env.E2E_URL ?? "http://127.0.0.1:3000";
+const password = process.env.DEMO_PASSWORD;
+if (!(await fetch(base + "/sign-in").then((r) => r.ok, () => false))) { console.error(`The app is not answering at ${base}. Start it with: npm run dev`); process.exit(2); }
+execFileSync(process.execPath, [path.join(root, "packages/db/scripts/demo.mjs")], { stdio: "ignore" });
+const pg = createRequire(path.join(root, "packages/db/package.json"))("pg");
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_OWNER, max: 3 });
+const one = async (sql, args = []) => (await db.query(sql, args)).rows[0];
+
+const started = Date.now();
+let passed = 0;
+const failures = [];
+const expect = (ok, message) => { if (!ok) throw new Error(message); };
+const same = (got, want, what) => expect(JSON.stringify(got) === JSON.stringify(want), `${what}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+
+/** One browser working through its own steps. A failed step does not stop the rest. */
+async function lane(body) {
+  const b = await openBrowser({ base });
+  let who = "";
+  const as = async (username) => {
+    if (who === username) return;
+    if (who) await b.signOut();
+    who = "";
+    const r = await b.signIn(username, password);
+    expect(r === "in", `${username} could not sign in (${r})`);
+    who = username;
+  };
+  const step = async (title, run) => {
+    try {
+      const detail = await run();
+      passed++;
+      console.log(`  PASS  ${title}${detail ? `: ${detail}` : ""}`);
+    } catch (e) {
+      failures.push(title);
+      console.log(`  FAIL  ${title}\n        ${e.message}`);
+      await b.closeForm().catch(() => {});
+    }
+  };
+  try {
+    await body(b, as, step);
+    await step("No errors in the page", async () => expect(b.errors.length === 0, b.errors.slice(0, 3).join(" | ")));
+  } finally { await b.close(); }
+}
+
+// ---- What each person may enter, written out by hand so that a wrong rule in the app is caught -------------
+// form: the title of the form it opens. Without one, the screen opens so that a row can be chosen.
+const ENTRIES = {
+  "Issue, send out or correct a lot": { at: "/store/stock" },
+  "Receive goods": { at: "/store/goods-inward", form: true },
+  "Receive a customer return": { at: "/store/customer-returns", form: true },
+  "Clear, hold or reject material": { at: "/store/quality" },
+  "Send a transfer": { at: "/store/transfers", form: true },
+  "Send for job work": { at: "/store/out-and-back", form: true },
+  "Send a returnable": { at: "/store/out-and-back", form: true },
+  "Start an audit round": { at: "/store/audits", form: true },
+  "New work order": { at: "/production/work-orders", form: true },
+  "Record production and material back": { at: "/production/work-orders" },
+  "New sales order": { at: "/sales/sales-orders", form: true },
+  "Plan a dispatch": { at: "/sales/sales-orders", button: "Plan dispatch" },
+  "Load a vehicle": { at: "/sales/dispatches", button: "Load" },
+  "Enter an invoice number": { at: "/sales/dispatches", button: "Invoice" },
+  "Let a vehicle out": { at: "/sales/gate" },
+  "New party": { at: "/sales/parties", form: true },
+  "Ask for Production QC": { at: "/lab/requests", form: true },
+  "Ask for Purchase QC": { at: "/lab/requests", form: true },
+  "Ask for Store QC": { at: "/lab/requests", form: true },
+  "Set QC parameters": { at: "/lab/qc-parameters?record=FG-GRN", button: "Add a test" },
+  "New lab test": { at: "/lab/tests", form: true },
+  "New item": { at: "/setup/items", form: true },
+  "New godown": { at: "/setup/godowns", form: true },
+  "New washing category": { at: "/setup/washing-categories", form: true },
+  "New job worker": { at: "/setup/job-workers", form: true },
+  "New person": { at: "/setup/people", form: true },
+};
+const all = Object.keys(ENTRIES);
+const not = (...out) => all.filter((e) => !out.includes(e));
+const keeper = ["Issue, send out or correct a lot", "Send a transfer", "Send for job work", "Send a returnable"];
+const managementOnly = ["Start an audit round", "New person"];
+const salesOnly = ["New sales order", "Plan a dispatch", "Enter an invoice number", "Let a vehicle out", "New party"];
+const labDesk = ["Set QC parameters", "New lab test"];
+const lab = ["Ask for Production QC", "Ask for Purchase QC", "Ask for Store QC", ...labDesk];
+const head = not(...managementOnly, ...salesOnly, ...lab, "Clear, hold or reject material");
+const selling = ["New sales order", "Plan a dispatch", "Enter an invoice number", "New party"];
+const MAY = {
+  management: all, "qc.head": not(...managementOnly, ...salesOnly),
+  "prod.head": [...head, "Ask for Production QC"], "rm.head": [...head, "Ask for Purchase QC"], "fg.head": head, "tech.head": not(...managementOnly, ...salesOnly),
+  "lab.incharge": [...lab, "Clear, hold or reject material"], "lab.operator": [], production: ["Ask for Production QC"], purchase: ["Ask for Purchase QC"],
+  "rm.incharge": [...keeper, "Receive goods", "Ask for Purchase QC"],
+  "wr.incharge": [...keeper, "Record production and material back"],
+  "obr.incharge": [...keeper, "Receive a customer return", "Record production and material back"],
+  "fg.incharge": [...keeper, "Record production and material back", "Load a vehicle"],
+  dispatch: [...keeper, "Record production and material back", "Load a vehicle", "Enter an invoice number", "Let a vehicle out"],
+  "sales.head": selling, sales: selling,
+  accounts: ["Enter an invoice number"], security: ["Let a vehicle out"], "kd.office": labDesk,
+};
+
+const menu = (people) => async (b, as, step) => {
+  const items = () => b.js(`return [...$.dialog().querySelectorAll("li a")].map((a) => $.words(a.querySelector("span > span")))`);
+  for (const p of people) {
+    const want = MAY[p];
+    await step(`${p}: ${want.length} entries, each opens`, async () => {
+      await as(p);
+      await b.goto("/");
+      if (!want.length) return expect(!(await b.has("New entry")), "New entry shows, but there is nothing to enter");
+      expect(await b.js(`return !!$.button("New entry", document.querySelector("header"))`), "The top bar has no New entry button");
+      await b.click("New entry");
+      same((await items()).sort(), [...want].sort(), "The menu");
+      await b.closeForm();
+      const wrong = [];
+      for (const label of want) {
+        try {
+          // Waits for what should happen instead of for a fixed time, so that 110 entries take under a minute.
+          await b.js(`
+            const wait = async (what, test, ms = 15000) => {
+              const end = Date.now() + ms;
+              for (;;) { const v = test(); if (v) return v; if (Date.now() > end) throw new Error("gave up waiting for " + what); await $.sleep(25); }
+            };
+            (await wait("the New entry button", () => $.button("New entry"))).click();
+            (await wait("the menu", () => $.dialog() && $.button(arg.label, $.dialog()))).click();
+            await wait(arg.at + " to open", () => location.pathname === arg.at && !location.search && document.querySelector("main h1") && !document.querySelector("main .animate-pulse"));
+            if (arg.form) {
+              const form = await wait("its form", () => $.dialog()?.querySelector("form"));
+              const empty = [...form.querySelectorAll("select")].filter((s) => s.required && ![...s.options].some((o) => o.value)).map((s) => $.words(s.closest("label")));
+              if (empty.length) throw new Error("nothing to choose in " + empty.join(", "));
+              $.button("Cancel", $.dialog()).click();
+            }
+            await wait("the form to close", () => !$.dialog());
+            if (arg.button) await wait("a " + arg.button + " button on " + arg.at, () => $.button(arg.button, document.querySelector("main table")), 4000);`, { label, ...ENTRIES[label] });
+        } catch (err) { wrong.push(`${label}: ${err.message}`); await b.closeForm().catch(() => {}); await b.closeForm().catch(() => {}); }
+      }
+      expect(!wrong.length, wrong.join("\n        "));
+    });
+  }
+};
+
+// ---- Management alone saves one of everything ---------------------------------------------------------------
+const inDays = (d) => new Date(Date.now() + d * 864e5 + 5.5 * 36e5).toISOString().slice(0, 10);
+const saved = (r) => expect(r === "saved", r);
+const refused = (r, why) => expect(r.startsWith("refused") && why.test(r), `Expected a refusal (${why}), got: ${r}`);
+
+async function management(b, as, step) {
+  const enter = (label, fill, check, args) => step(`Management: ${label}`, async () => {
+    await as("management");
+    if (!(await b.has("New entry"))) await b.goto("/");
+    await b.click("New entry");
+    await b.click(label);
+    await b.until(`return !!$.dialog()?.querySelector("button[type=submit]")`, "the form to open", 20000);
+    await fill();
+    saved(await b.submit());
+    expect(await one(check, args), "It said saved, but it is not in the database");
+  });
+  await enter("New item", () => b.fill({ "Item code": "FG-TST", Name: "Test Grey Masterbatch", Type: "FG", "Standard pack": "25" }), "SELECT 1 FROM items WHERE item_code = 'FG-TST'");
+  await enter("New godown", () => b.fill({ "Short code": "G9", Name: "Unit 9", "Who clears the gate": "false" }), "SELECT 1 FROM godowns WHERE godown_code = 'G9' AND NOT has_guard");
+  await enter("New washing category", () => b.fill({ "Short code": "GREY", Name: "Grey wash" }), "SELECT 1 FROM washing_categories WHERE category_code = 'GREY'");
+  await enter("New job worker", () => b.fill({ Name: "Test Grinders", State: "Gujarat" }), "SELECT 1 FROM job_workers WHERE name = 'Test Grinders'");
+  await enter("New person", () => b.fill({ Name: "Test Person", Position: "Dispatch" }), "SELECT 1 FROM app_users WHERE name = 'Test Person'");
+  await enter("Receive goods", async () => {
+    await b.fill({ Supplier: "Test Supplier" });
+    await b.fill({ Item: "Titanium Dioxide", "Supplier batch no.": "TB-1", Kg: "250", "Landed rate per kg": "200", "Put in": "Unit 1 / Bay C" }, { line: 1 });
+  }, "SELECT 1 FROM stock_lots WHERE supplier_batch_no = 'TB-1' AND pool = 'QUARANTINE'");
+  await enter("Receive a customer return", () => b.fill({ Party: "Test Plastics", Product: "White Masterbatch W-70", "Lot number it went out with": "D-113", "Kg received back": "25", "Put in": "Unit 3 / Bay C", "Reason for rejection": "Shade off" }), "SELECT 1 FROM customer_returns WHERE party = 'Test Plastics'");
+  await enter("Send a transfer", () => b.fill({ From: "Unit 1", To: "Unit 2 / Bay A", Reason: "Test" }).then(() => b.fill({ "Kg from lot D-102 at Unit 1 / Bay A": "100" })), "SELECT 1 FROM transfer_lines tl JOIN stock_lots l ON l.id = tl.lot_id WHERE l.lot_no = 'D-102'");
+  for (const [label, fields] of [["Send for job work", { "Job worker": "Demo Pulverisers", Process: "Pulverising" }], ["Send a returnable", { "Going to": "Test Lab", "Why it is going": "Testing" }]])
+    await enter(label, async () => { await b.fill({ ...fields, "From godown": "Unit 2" }); await b.fill({ "Kg from lot D-105 at Unit 2 / Bay B": "50" }); },
+      `SELECT 1 FROM outwards WHERE purpose = '${label === "Send for job work" ? "Pulverising" : "Testing"}'`);
+  await enter("New work order", () => b.fill({ Product: "Black Masterbatch", "Quantity required": "500" }), "SELECT 1 FROM work_orders WHERE planned_kg = 500 AND created_at > now() - interval '2 minutes'");
+  await enter("Start an audit round", () => b.fill({ "Counted by": "Demo Technical Head" }), "SELECT 1 FROM audit_rounds WHERE status <> 'cleared'");
+  await enter("New party", () => b.fill({ Name: "Test Films", State: "Gujarat", City: "Vapi" }), "SELECT 1 FROM parties WHERE name = 'Test Films'");
+  await enter("New sales order", () => b.fill({ Party: "Test Films", Product: "Black Masterbatch", "Quantity, kg": "100" }), "SELECT 1 FROM sales_order_book WHERE party = 'Test Films' AND balance_kg = 100");
+  await step("Management: clears material from Quarantine", async () => {
+    await b.goto("/store/quality");
+    await b.clickInRow("TB-1", "Clear");
+    await b.fill({ "Kg cleared": "250", "Test note": "Test passed" });
+    saved(await b.submit());
+    expect(await one("SELECT 1 FROM stock_lots l JOIN stock_locations s ON s.lot_id = l.id WHERE supplier_batch_no = 'TB-1' AND pool = 'RM' AND qty_kg = 250"), "It is not in RM");
+  });
+}
+
+// ---- Sales against the sheets ------------------------------------------------------------------------------
+async function sales(b, as, step) {
+  const orderOf = (item) => one("SELECT * FROM sales_order_book WHERE party = 'Sample Pipes' AND item_code = $1", [item]);
+  const num = (o, ...keys) => keys.map((k) => Number(o[k]));
+  const book = async (item, fields) => {
+    await b.goto("/sales/sales-orders");
+    await b.click("New order");
+    await b.fill({ Party: "Sample Pipes", Product: item, ...fields });
+    saved(await b.submit());
+    return orderOf(item);
+  };
+  const plan = async (o, kg, unit) => {
+    await b.goto("/sales/sales-orders");
+    await b.clickInRow(o.so_no, "Plan dispatch");
+    await b.fill({ "From unit": unit, Kg: kg });
+    const r = await b.submit();
+    saved(r);
+    return (await one("SELECT dispatch_no AS no FROM dispatches ORDER BY id DESC LIMIT 1")).no;
+  };
+  const load = async (no, lot, kg, vehicle) => {
+    await b.goto("/sales/dispatches");
+    await b.clickInRow(no, "Load");
+    await b.fill({ "Vehicle no.": vehicle, [`Kg from lot ${lot} at Unit 3 / Bay A`]: kg });
+    saved(await b.submit());
+  };
+  const invoice = async (no, invoiceNo) => {
+    await b.goto("/sales/dispatches");
+    await b.clickInRow(no, "Invoice");
+    await b.fill({ "Invoice no.": invoiceNo });
+    return b.submit();
+  };
+  const letOut = async (vehicle, no) => {
+    await b.goto("/sales/gate");
+    await b.clickInRow(no, "Let out");
+    await b.fill({ "Vehicle no. at the gate": vehicle });
+    saved(await b.submit());
+  };
+  let white, black, d1, d2, d3, d4;
+
+  await step("Sales Orders sheet: every column is entered and shown", async () => {
+    await as("sales");
+    await b.goto("/sales/parties");
+    await b.click("New party");
+    await b.fill({ Name: "Sample Pipes", State: "Gujarat", City: "Rajkot" });
+    saved(await b.submit());
+    white = await book("FG-WHT", { "Quantity, kg": "500", "Party's PO no.": "SP-PO-7", "Dispatch by": inDays(3), "Preferred transporter": "Sample Roadlines", "Transportation terms": "To Pay", Remarks: "HDPE pipe" });
+    black = await book("FG-BLK", { "Quantity, kg": "300", "Party's PO no.": "SP-PO-7", "Transportation terms": "Paid" });
+    const row = (await b.goto("/sales/sales-orders"), await b.row(white.so_no)).join(" | ");
+    for (const word of [white.so_no, "Sample Pipes", "White Masterbatch W-70", "500", "PO SP-PO-7", "Sample Roadlines", "To Pay", "HDPE pipe"]) expect(row.includes(word), `"${word}" is not in the row: ${row}`);
+    same(num(white, "ordered_kg", "dispatched_kg", "balance_kg"), [500, 0, 500], "Quantity, dispatched, balance");
+    return `${white.so_no} and ${black.so_no}`;
+  });
+
+  await step("More than the balance cannot be planned", async () => {
+    await b.goto("/sales/sales-orders");
+    await b.clickInRow(white.so_no, "Plan dispatch");
+    await b.fill({ "From unit": "Unit 3", Kg: "501" });
+    refused(await b.submit(), /left|balance|500/i);
+    await b.closeForm();
+  });
+
+  await step("Part dispatch of two products; Dispatch corrects the unit", async () => {
+    d1 = await plan(white, "200", "Unit 1");
+    d2 = await plan(black, "100", "Unit 3");
+    await as("dispatch");
+    await b.goto("/sales/dispatches");
+    await b.menu(d1, "Change unit");
+    await b.fill({ "Load it from": "Unit 3", Reason: "Stock is at Unit 3" });
+    saved(await b.submit());
+    await load(d1, "D-113", "200", "GJ 05 TT 1111");
+    await load(d2, "D-114", "100", "GJ05TT1111");
+    same(num(await orderOf("FG-WHT"), "dispatched_kg", "balance_kg"), [200, 300], "White dispatched and balance");
+    same(num(await orderOf("FG-BLK"), "dispatched_kg", "balance_kg"), [100, 200], "Black dispatched and balance");
+  });
+
+  await step("One invoice for both products, entered by Dispatch", async () => {
+    saved(await invoice(d1, "SP/101"));
+    saved(await invoice(d2, "SP/101"));
+    same((await one("SELECT count(*)::int AS n FROM dispatches WHERE invoice_no = 'SP/101'")).n, 2, "Dispatches on the invoice");
+  });
+
+  await step("Unit 3 has no guard, so Dispatch lets the vehicle out", async () => {
+    await letOut("gj-05-tt-1111", d1);
+    await letOut("GJ05TT1111", d2);
+    same((await one("SELECT count(*)::int AS n FROM dispatches WHERE invoice_no = 'SP/101' AND status = 'gone'")).n, 2, "Dispatches gone");
+  });
+
+  await step("The Dispatch sheet's columns are on the dispatch row", async () => {
+    await b.goto("/sales/dispatches");
+    await b.click("Show gone and cancelled");
+    const row = (await b.row(d1)).join(" | ");
+    for (const word of [white.so_no, "D-113", "White Masterbatch W-70", "SP/101", "Sample Pipes", "200", "Unit 3", "GP-"]) expect(row.includes(word), `"${word}" is not in the row: ${row}`);
+  });
+
+  await step("Adjustment by Sales changes the balance", async () => {
+    await as("sales.head");
+    await b.goto("/sales/sales-orders");
+    await b.menu(white.so_no, "Change quantity");
+    await b.fill({ "Kg to add": "-50", Reason: "Party needs less" });
+    saved(await b.submit());
+    // Balance = Quantity + Adjustment - Dispatched, as on the sheet.
+    same(num(await orderOf("FG-WHT"), "dispatched_kg", "balance_kg"), [200, 250], "Dispatched and balance");
+    const row = (await b.row(white.so_no)).join(" | ");
+    expect(/250/.test(row) && /-50 changed/.test(row.replace("−", "-")), `The change is not shown: ${row}`);
+  });
+
+  await step("A past due date with a balance shows as late", async () => {
+    await db.query("UPDATE sales_orders SET dispatch_by = (now() AT TIME ZONE 'Asia/Kolkata')::date - 2 WHERE so_no = $1", [white.so_no]);
+    await b.goto("/sales/sales-orders");
+    expect(/2 days late/.test((await b.row(white.so_no)).join(" ")), "The row does not say 2 days late");
+  });
+
+  await step("The rest goes; Sales and Accounts can enter the invoice too", async () => {
+    d3 = await plan(white, "250", "Unit 3");
+    d4 = await plan(black, "200", "Unit 3");
+    await as("dispatch");
+    await load(d3, "D-113", "250", "GJ05TT2222");
+    await load(d4, "D-114", "200", "GJ05TT3333");
+    await as("sales");
+    saved(await invoice(d3, "SP/102"));
+    await as("accounts");
+    refused(await invoice(d4, "SP/102"), /already on another dispatch/);
+    await b.closeForm();
+    saved(await invoice(d4, "SP/103"));
+  });
+
+  await step("Security can let it out too, and the finished orders close themselves", async () => {
+    await as("security");
+    await letOut("GJ05TT2222", d3);
+    await letOut("GJ05TT3333", d4);
+    for (const item of ["FG-WHT", "FG-BLK"]) {
+      const o = await orderOf(item);
+      same([Number(o.balance_kg), o.status, o.close_reason], [0, "closed", "Fully dispatched"], item);
+    }
+  });
+
+  await step("Store's books agree with Sales", async () => {
+    const s = Object.fromEntries((await db.query(`SELECT l.lot_no, sum(sl.qty_kg)::float AS kg FROM stock_locations sl JOIN stock_lots l ON l.id = sl.lot_id WHERE l.pool = 'FG' AND l.lot_no IN ('D-113', 'D-114') GROUP BY 1`)).rows.map((r) => [r.lot_no, r.kg]));
+    same([s["D-113"], s["D-114"]], [1026 - 450, 2150 - 300], "Kg left in D-113 and D-114");
+  });
+}
+
+await Promise.all([lane(menu(Object.keys(MAY))), lane(management), lane(sales)]);
+await db.end();
+console.log(`\n${passed} passed, ${failures.length} failed, in ${Math.round((Date.now() - started) / 1000)} s`);
+process.exit(failures.length ? 1 : 0);

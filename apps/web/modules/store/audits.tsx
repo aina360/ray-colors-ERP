@@ -2,7 +2,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { isNegative, isZero, kg, time, type Row } from "../../shared/lib";
-import type { ScreenProps } from "../../shared/module-page";
+import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, Panel, Table } from "../../shared/ui";
 import { packing, signed, spot } from "./common";
@@ -55,6 +55,7 @@ export function Audits({ data, open, go }: ScreenProps) {
   const clear = (r: Row) =>
     open({ title: `Clear ${r.round_no}`, about: "Closes the round. It cannot be reopened.", action: "store/clear-audit-round", button: "Clear round", done: `${r.round_no} cleared`, fields: [], body: () => ({ roundId: r.id }) });
 
+  useStart({ round: me.is_management && start });
   return (
     <>
       <Panel title="Rounds" note="Management starts a round and clears it." action={me.is_management && <Button tone="main" onClick={start}><Plus size={16} aria-hidden />New round</Button>}>

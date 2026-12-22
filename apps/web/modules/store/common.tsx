@@ -33,7 +33,7 @@ export function PickTable({ rows, values, set, empty }: { rows: Row[]; values: V
               <tr key={s.location_id}>
                 <td>
                   <span className="font-medium">{s.lot_no}</span> <span className="text-xs text-soft">{s.item_name}</span>
-                  {(s.non_moving_flag || s.tags) && <span className="flex gap-1">{s.non_moving_flag && <Badge tone="warn">Non-moving</Badge>}{s.tags && <Badge>{s.tags}</Badge>}</span>}
+                  {(s.non_moving_flag || s.tags || (s.lab_qc && s.lab_qc !== "ok")) && <span className="flex gap-1">{s.lab_qc && s.lab_qc !== "ok" && <Badge tone="bad">Final QC not passed</Badge>}{s.non_moving_flag && <Badge tone="warn">Non-moving</Badge>}{s.tags && <Badge>{s.tags}</Badge>}</span>}
                 </td>
                 <td data-label="Place" className="whitespace-nowrap">{spot(s)}</td>
                 <td data-label="There now" className="num">{kg(s.qty_kg)}<span className="block text-xs text-soft">{s.bag_count} bags</span></td>
@@ -48,6 +48,28 @@ export function PickTable({ rows, values, set, empty }: { rows: Row[]; values: V
       </div>
       <p className="mt-2 text-right">Taking <b className="tabular-nums">{kg(addKg(all.map((l) => l.kg)))} kg</b> from {all.length} {all.length === 1 ? "place" : "places"}</p>
     </div>
+  );
+}
+
+/**
+ * What is really free of an item: the kg in the godowns, less what is held for work orders. Shown in the pop-ups
+ * that reserve or issue material, so the figure to go by is on screen before anything is entered.
+ * `own` is what is held for the lot being worked on, which it may still use; `take` is what is being entered.
+ */
+export function FreeStock({ row, own = "0", take = "" }: { row?: Row; own?: string; take?: string }) {
+  if (!row) return <p className="rounded-lg bg-page px-4 py-3 text-soft">Choose the material to see what is free.</p>;
+  const left = (a: string, b: string) => (Number(a) - Number(b)).toFixed(3);
+  const others = left(row.reserved_kg, own);
+  const free = left(row.total_kg, row.reserved_kg);
+  const after = take.trim() && !Number.isNaN(Number(take)) ? left(free, take) : null;
+  const cell = "rounded-lg bg-page px-3 py-2";
+  return (
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Stock of this material">
+      <div className={cell}><dt className="text-xs text-soft">In the godowns</dt><dd className="font-semibold tabular-nums">{kg(row.total_kg)} kg</dd></div>
+      <div className={cell}><dt className="text-xs text-soft">Held for work orders</dt><dd className="font-semibold tabular-nums">− {kg(row.reserved_kg)} kg</dd>{!isZero(own) && <dd className="text-xs text-soft">{kg(own)} for this lot, {kg(others)} for others</dd>}</div>
+      <div className={`${cell} ${Number(free) < 0 ? "bg-bad-soft text-bad" : "bg-brand-soft text-brand-deep"}`}><dt className="text-xs">Free to use</dt><dd className="font-semibold tabular-nums">{kg(free)} kg</dd></div>
+      {after !== null && <div className={`${cell} ${Number(after) < 0 ? "bg-bad-soft text-bad" : ""}`}><dt className="text-xs text-soft">Free after this</dt><dd className="font-semibold tabular-nums">{kg(after)} kg</dd></div>}
+    </dl>
   );
 }
 

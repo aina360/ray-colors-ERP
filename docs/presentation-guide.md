@@ -56,7 +56,7 @@ To switch person: the name at the bottom left → Sign out, then sign in as the 
 
 | # | Sign in as | Do | What the client sees |
 |---|---|---|---|
-| 6 | `rm.incharge` | Store → **Goods inward** → Receive goods. Supplier `Demo Chemicals Pvt Ltd`, PO `PO-2412-18`. Line: Zinc Stearate, batch `ZS-2412-07`, 1000 kg, rate 145, 40 bags, put in Demo Godown 1 / Bay C | A receipt (GRN) is made. The line gets its own lot number, **P00004** (P = purchased) |
+| 6 | `rm.incharge` | Store → **Goods inward** → Receive goods. Supplier `Demo Chemicals Pvt Ltd`, PO `PO-2412-18`. Line: Zinc Stearate, batch `ZS-2412-07`, 1000 kg, rate 145, 40 bags, put in Unit 1 / Bay C | A receipt (GRN) is made. The line gets its own lot number, **P00004** (P = purchased) |
 | 7 | `rm.incharge` | Store → **Stock** → tile Quarantine | 1,000 kg of lot P00004 in Quarantine, not in RM |
 | 8 | `rm.incharge` | Store → **Quality** | No Clear button: an incharge cannot release material. Only QC can |
 
@@ -92,7 +92,7 @@ and everything made under it carries that number."
 
 | # | Sign in as | Do | What the client sees |
 |---|---|---|---|
-| 18 | `fg.incharge` | Row menu → **Production and material back**: FG 960 kg into Demo Godown 3 / Bay A | Completed till date 960. The 960 kg is in FG under lot 00004 |
+| 18 | `fg.incharge` | Row menu → **Production and material back**: FG 960 kg into Unit 3 / Bay A | Completed till date 960. The 960 kg is in FG under lot 00004 |
 | 19 | `wr.incharge` | Same: Washing 20 kg into Bay B | Washing given 20 |
 | 20 | `obr.incharge` | Same: Scrap 12 kg into Bay C | Scrap added 12 |
 | 21 | `prod.head` | Work orders: scroll the row to the right | **Difference 8 kg, 0.80%**, and its value in ₹ |
@@ -121,7 +121,7 @@ Their sheet has no receive step today."
 
 | # | Sign in as | Do | What the client sees |
 |---|---|---|---|
-| 25 | `fg.incharge` | Stock → tile FG → lot 00004 → ⋯ → **Send to another godown**: Demo Godown 2 / Bay A, 500 kg, vehicle GJ-05-AB-1234 | A challan (DC) number. 500 kg shows "in transit" |
+| 25 | `fg.incharge` | Stock → tile FG → lot 00004 → ⋯ → **Send to another godown**: Unit 2 / Bay A, 500 kg, vehicle GJ-05-AB-1234 | A challan (DC) number. 500 kg shows "in transit" |
 | 26 | `dispatch` | Store → **Transfers** → Receive: 498 kg, note "One bag torn, 2 kg lost" | 498 kg lands in Godown 2. The 2 kg shortfall is posted with the note |
 
 **Calculation:** variance = sent 500 − received 498 = **2 kg short**. A transfer not received within
@@ -145,7 +145,7 @@ raised it cannot approve it."
 | # | Sign in as | Do | What the client sees |
 |---|---|---|---|
 | 30 | `rm.head` | Setup → Items → RM-ZNST → Change: minimum 2000, reorder 1000. Then Store → **Reports** | Zinc Stearate: 750 kg free, below the minimum of 2,000 → **Reorder 1,000 kg**. Also on Home and as "Below minimum" on Stock |
-| 31 | `obr.incharge` | Store → **Customer returns** → Receive a return: party Demo Polymers, White Masterbatch W-70, lot 00004, 25 kg, Demo Godown 3 / Bay C, reason "Shade slightly off at party side", instructions "Use up to 5% in the next white batch" | Return CR-00002. The 25 kg is in Rejection **under lot 00004**, at that lot's cost. "Used in lot" fills in when a work order uses it |
+| 31 | `obr.incharge` | Store → **Customer returns** → Receive a return: party Demo Polymers, White Masterbatch W-70, lot 00004, 25 kg, Unit 3 / Bay C, reason "Shade slightly off at party side", instructions "Use up to 5% in the next white batch" | Return CR-00002. The 25 kg is in Rejection **under lot 00004**, at that lot's cost. "Used in lot" fills in when a work order uses it |
 | 32 | `rm.incharge` | Stock → RM → lot P00004 → ⋯ → **Move or send out** → Trial / R&D, 3 kg, no reference → then add reference `RD-2612-01` | First **refused** ("Enter the trial or R&D reference"), then sent. Zinc Stearate 750 → 747 kg |
 
 **Calculation:** Zinc Stearate free in RM = cleared 800 − issued 50 = **750 kg**, which is below 2,000, so
@@ -185,8 +185,9 @@ allows 0.25% × 6,000 = 15 kg, capped at 5 kg. A gap of 30 kg is over it, so it 
   stays on record, so nothing disappears.
 - **Can stock go negative, as in our sheet?** No. The database refuses any movement that would take a place
   below zero.
-- **Where are Sales orders, price and freight?** In the Sales / Dispatch module, which comes next. Today
-  finished goods leave stock from Stock → Move or send out → Dispatch, with the invoice number.
+- **Where are Sales orders, price and freight?** Sales orders and dispatch are in the Sales module: Sales
+  plans, Dispatch loads, Accounts invoices, Security lets the vehicle out (docs/sales-explained.md). Price and
+  freight are not built yet.
 - **Do Technical, Production and Sales report to each other?** Today every head sits at the same level
   under Management. If Technical must approve a formula before Production starts, we build that next.
 - **Can we bring in our current stock?** Yes. Store → Opening balance takes a spreadsheet; Management approves

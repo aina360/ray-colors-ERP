@@ -84,6 +84,27 @@ export const actions: Record<string, Action> = {
     "SELECT receive_transfer($1, $2) AS result",
     (i) => [i.transferId, JSON.stringify([{ line_id: i.lineId, kg: i.kg, bags: i.bags, loose_kg: i.looseKg, note: i.note }])],
   ),
+  // --- out and back: job work and returnables
+  "send-outward": action(
+    z.object({
+      kind: z.enum(["job_work", "returnable"]), jobWorkerId: optId, party: optText, challanNo: optText, poNo: optText, purpose: text,
+      dispatchVia: optText, vehicleNo: optText, expectedBack: z.iso.date("Enter a date"),
+      lines: z.array(z.object({ locationId: id, kg, bags: optBags, looseKg: optKg, hsn: optText, value: optRate })).min(1, "Enter kg for at least one lot"),
+    }),
+    "SELECT send_outward($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) AS result",
+    (i) => [i.kind, i.jobWorkerId, i.party, i.challanNo, i.poNo, i.purpose, i.dispatchVia, i.vehicleNo, i.expectedBack,
+      JSON.stringify(i.lines.map((l) => ({ location_id: l.locationId, kg: l.kg, bags: l.bags, loose_kg: l.looseKg, hsn: l.hsn, value: l.value })))],
+  ),
+  "receive-outward": action(
+    z.object({ lineId: id, kg: optKg, bags: optBags, looseKg: optKg, subLocationId: optId, theirChallanNo: optText, lossKg: optKg, note: optText }),
+    "SELECT receive_outward($1, $2, $3, $4, $5, $6, $7, $8) AS result",
+    (i) => [i.lineId, i.kg, i.bags, i.looseKg, i.subLocationId, i.theirChallanNo, i.lossKg, i.note],
+  ),
+  "close-outward": action(
+    z.object({ outwardId: id, note: text }),
+    "SELECT close_outward($1, $2) AS result",
+    (i) => [i.outwardId, i.note],
+  ),
   "create-work-order": action(
     z.object({ productId: id, plannedKg: kg, targetDate: optDate }),
     "SELECT create_work_order($1, $2, $3) AS result",

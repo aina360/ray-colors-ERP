@@ -4,7 +4,7 @@ A step-by-step plan for testing the ERP by hand on localhost with dummy data, th
 handing it to Ray Colors. Work through the phases in order: each one assumes the one before it passed.
 
 **Baseline (12 Dec 2026):** the automated tests pass: 104 of 104 database and API tests
-(`npm run test:acceptance`) and 41 of 41 browser steps (`npm run test:e2e`).
+(`npm run test:acceptance`, 128 tests) and 49 of 49 browser steps (`npm run test:e2e`).
 
 ---
 
@@ -58,8 +58,8 @@ Does every screen open without an error? Sign in as `management`.
 |---|---|---|
 | S1 | Open Home | Four totals, three charts, Waiting for you, Stock by pool, Age of stock, Latest movements |
 | S2 | Click every menu item under Store, then Work orders, then each Setup screen | Each opens with data, no red error box, no blank page |
-| S3 | Type `audit` in the sidebar search | Audits shows as a result; Enter opens it |
-| S4 | Type `D-104` in the sidebar search, press Enter | Trace opens for lot D-104 |
+| S3 | Type `audit` in the search box in the top bar | Audits shows as a result; Enter opens it |
+| S4 | Type `D-104` in the search box in the top bar, press Enter | Trace opens for lot D-104 |
 | S5 | Refresh the page (F5) on any screen | You stay signed in and on the same screen |
 | S6 | The name at the bottom left → Sign out | Back to the sign-in page; Back in the browser does not show data |
 
@@ -141,7 +141,7 @@ did it and when.
 | ST2 | Move or send out → move 10 kg to another bay | Total kg unchanged; the bay changes |
 | ST3 | Send out more than the lot has | Refused; stock never goes below zero |
 | ST4 | Send to Trial / R&D without a reference | Refused: "Enter the trial or R&D reference" |
-| ST5 | Send to Dispatch without an invoice or DC number | Refused |
+| ST5 | Look for Dispatch in Move or send out, then send a Sample without an invoice or DC number | No Dispatch choice (it is done in Sales); the sample is refused |
 | ST6 | Physical stock differs: enter the real kg and a finding | A correction is raised; stock does **not** change yet |
 
 ### 4.4 Transfers (`fg.incharge` sends, `dispatch` receives)
@@ -270,6 +270,13 @@ After all the testing above, sign in as `management`:
    `npm run db:demo` afterwards.)
 
 ---
+
+## Who can enter what
+
+`npm run test:entries` (about 3 minutes, three browsers at once) signs in as all 20 people. For each it opens **New entry**, checks the list is exactly what that person may enter (Management 26, a Lab Operator none), and opens every form. Management then saves one entry of every kind alone, and Sales is tested against the Excel columns. It resets the demo data first.
+
+`npm run test:lab` (about a minute and a half) follows the Lab on the screens: goods received, tested and cleared; a failed
+batch, its retest and the printed report; a correction; the queue; and the operator's screen on a phone.
 
 ## Running it automatically
 

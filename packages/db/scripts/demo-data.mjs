@@ -17,6 +17,8 @@ export async function loadDemoData(url, demoPassword) {
     ["FG_INCHARGE", "Demo FG Incharge"], ["DISPATCH", "Demo Dispatch Incharge"], ["RM_HEAD", "Demo RM Head"],
     ["FG_HEAD", "Demo FG Head"], ["PROD_HEAD", "Demo Production Head"], ["QC_HEAD", "Demo QC Head"],
     ["TECH_HEAD", "Demo Technical Head"], ["MANAGEMENT", "Demo Management"],
+    ["SALES_HEAD", "Demo Sales Head"], ["SALES", "Demo Sales"], ["ACCOUNTS", "Demo Accounts"], ["KD_OFFICE", "Demo KD Office"], ["SECURITY", "Demo Security"],
+    ["LAB_INCHARGE", "Demo Lab Incharge"], ["LAB_OPERATOR", "Demo Lab Operator"], ["PRODUCTION", "Demo Production"], ["PURCHASE", "Demo Purchase"],
   ]) {
     users[code] = await insert("INSERT INTO app_users (name, position_id) SELECT $1, id FROM positions WHERE position_code = $2", name, code);
   }
@@ -35,11 +37,15 @@ export async function loadDemoData(url, demoPassword) {
     return r;
   }
 
+  // --- job workers, for material sent out for a process (ITC-04 needs their GSTIN and state)
+  await db.query(`INSERT INTO job_workers (name, gstin, state) VALUES
+    ('Demo Pulverisers', '24AAAAA0000A1Z5', 'Gujarat'), ('Demo Compounders', '27BBBBB1111B1Z6', 'Maharashtra')`);
+
   // --- places
   const bays = {};
   const godowns = {};
   for (const n of [1, 2, 3]) {
-    godowns[n] = await insert("INSERT INTO godowns (godown_code, godown_name) VALUES ($1, $2)", `G${n}`, `Demo Godown ${n}`);
+    godowns[n] = await insert("INSERT INTO godowns (godown_code, godown_name, has_guard) VALUES ($1, $2, $3)", `G${n}`, `Unit ${n}`, n !== 3);
     for (const b of ["A", "B", "C"]) {
       bays[`${n}${b}`] = await insert("INSERT INTO sub_locations (sub_location_code, godown_id, name) VALUES ($1, $2, $3)", b, godowns[n], `Bay ${b}`);
     }
@@ -49,9 +55,9 @@ export async function loadDemoData(url, demoPassword) {
   const items = {};
   for (const [code, name, type, pack] of [
     ["RM-TIO2", "Titanium Dioxide", "RM", 25], ["RM-CBLK", "Carbon Black", "RM", 20], ["RM-PBLU", "Phthalo Blue", "RM", 25],
-    ["RM-LDPE", "LDPE Carrier Resin", "RM", 25], ["RM-CACO", "Calcium Carbonate", "RM", 50], ["CH-LDPE", "LDPE Chips", "CHIP", 25],
+    ["RM-LDPE", "LDPE Carrier Resin", "RM", 25], ["RM-CACO", "Calcium Carbonate", "RM", 50], ["RM-PGRN", "Phthalo Green", "RM", 25], ["CH-LDPE", "LDPE Chips", "CHIP", 25],
     ["FG-WHT", "White Masterbatch W-70", "FG", 25], ["FG-BLK", "Black Masterbatch B-40", "FG", 25], ["FG-BLU", "Blue Masterbatch BL-12", "FG", 25],
-    ["FG-UV", "UV Additive Masterbatch", "FG", 20],
+    ["FG-UV", "UV Additive Masterbatch", "FG", 20], ["FG-GRN", "Green Masterbatch G-20", "FG", 25],
   ]) {
     items[code] = await insert("INSERT INTO items (item_code, item_name, item_type, standard_pack_kg) VALUES ($1, $2, $3, $4)", code, name, type, pack);
   }
@@ -151,10 +157,33 @@ export async function loadDemoData(url, demoPassword) {
     await db.query("SELECT record_work_order_output($1, $2, 'End of run')", [blue, JSON.stringify([out("WASHING", "10", "3B"), out("SCRAP", "5", "3C")])]);
     await db.query("SELECT adjust_work_order($1, 20, 'Customer accepts 880 kg')", [blue]);
   });
-  await as("FG_HEAD", async () => {
-    const at = await val("SELECT s.location_id FROM stock_position s JOIN stock_lots l ON l.id = s.lot_id WHERE l.source_work_order_id = $1 AND s.pool = 'FG'", blue);
-    await db.query("SELECT post_movement($1, 'DISPATCH', 500, NULL, NULL, 'Customer order', 'dispatch', 'INV-DEMO-1')", [at]);
+  // --- Sales: parties, orders, and one dispatch at each stage (gone, waiting for the invoice, to load)
+  const party = {};
+  for (const [name, gstin, state, city] of [
+    ["Demo Polymers", "24CCCCC2222C1Z7", "Gujarat", "Ahmedabad"], ["Demo Films", "24DDDDD3333D1Z8", "Gujarat", "Vapi"],
+    ["Demo Pipes", "27EEEEE4444E1Z9", "Maharashtra", "Pune"],
+  ]) party[name] = await insert("INSERT INTO parties (name, gstin, state, city) VALUES ($1, $2, $3, $4)", name, gstin, state, city);
+  const fgAt = (lotNo) => val("SELECT s.location_id FROM stock_position s WHERE s.lot_no = $1 AND s.pool = 'FG' ORDER BY s.location_id LIMIT 1", lotNo);
+  const blueLot = await val("SELECT lot_no FROM work_orders WHERE id = $1", blue);
+  const [soBlue, soWhite, soBlack] = await as("SALES", async () => {
+    const order = (p, item, kg, by, po, terms) => val("SELECT create_sales_order($1, $2, $3, $4, current_date - 6, 'VRL Logistics', $5, current_date + $6::int, NULL)",
+      party[p], items[item], kg, po, terms, by);
+    return [
+      await order("Demo Polymers", "FG-BLU", 800, 3, "DP/PO/118", "To pay"),
+      await order("Demo Films", "FG-WHT", 1000, 5, "DF-2291", "Paid"),
+      await order("Demo Pipes", "FG-BLK", 500, -2, "PP-77", "Ex-works"),
+    ];
   });
+  const plan = (so, kg, day) => as("SALES", () => val("SELECT plan_dispatch($1, $2, $3, current_date + $4::int, NULL, NULL)", so, godowns[3], kg, day));
+  const load = (d, lotNo, kg, vehicle) => as("DISPATCH", async () =>
+    db.query("SELECT load_dispatch($1, $2, $3, 'Demo Driver', NULL, NULL)", [d, JSON.stringify([{ location_id: await fgAt(lotNo), kg }]), vehicle]));
+  const gone = await plan(soBlue, 500, 0);
+  await load(gone, blueLot, 500, "GJ-01-DM-1001");
+  await as("ACCOUNTS", () => db.query("SELECT invoice_dispatch($1, 'INV-DEMO-1', current_date, NULL)", [gone]));
+  await as("SECURITY", () => db.query("SELECT let_out_dispatch($1, 'GJ-01-DM-1001', 'Seal 4471')", [gone]));
+  const loaded = await plan(soBlack, 100, 0);
+  await load(loaded, "D-114", 100, "MH-12-DM-2002");
+  await plan(soWhite, 150, 0);
   await as("OBR_INCHARGE", () => db.query("SELECT receive_customer_return('Demo Polymers', $1, 'D-113', 120, NULL, NULL, $2, 'Shade variation at party side', 'Use up to 10% in the next white batch')",
     [items["FG-WHT"], bays["3C"]]));
   await as("RM_INCHARGE", () => db.query("SELECT post_movement($1, 'TRIAL', 20, NULL, NULL, 'Filler trial for a new grade', 'trial', 'RD-DEMO-01')", [loc["D-106/3A"]]));
@@ -163,6 +192,51 @@ export async function loadDemoData(url, demoPassword) {
     { item_code: "RM-CACO", pool: "RM", lot_no: "", godown_code: "G3", bay_code: "B", kg: "1500", cost: "18.2", origin_date: "2026-09-15", supplier_batch_no: "CC-0398" },
     { item_code: "FG-WHT", pool: "FG", lot_no: "00117", godown_code: "G3", bay_code: "A", kg: "775", cost: "201.4", origin_date: "2026-11-20", supplier_batch_no: "" },
   ])]));
+
+  // --- Lab: the tests, and one request at each stage. Only the green items have QC parameters.
+  const op = [users.LAB_OPERATOR];
+  const test = {};
+  await as("LAB_INCHARGE", async () => {
+    for (const [key, name, kind, unit, method, minutes, clean] of [
+      ["MFI", "Melt flow index", "number", "g/10 min", "ASTM D1238", 15, 10], ["FPV", "Filter pressure value", "number", "bar/g", "EN 13900-5", 15, 20],
+      ["ASH", "Ash content", "number", "%", "ISO 3451-1", 35, 0], ["MOI", "Moisture", "number", "%", null, 20, 5],
+      ["STR", "Colour strength", "number", "%", "Against the standard", 30, 10], ["SHADE", "Shade on film", "judged", null, "Against the standard", 10, 15],
+      ["DISP", "Dispersion", "judged", null, "Film under light", 10, 15],
+    ]) test[key] = await val("SELECT save_lab_test(NULL, $1, $2, $3, $4, $5, $6, $7, true)", name, kind, unit, method, minutes, clean, op);
+    const spec = (item, t, type, a, b, condition, dosage) =>
+      db.query("SELECT save_lab_spec($1, $2, $3, $4, $5, NULL, $6, $7, true)", [items[item], test[t], type, a, b, condition ?? null, dosage ?? null]);
+    await spec("FG-GRN", "MFI", "target", 12, 3, "190 °C / 2.16 kg");
+    await spec("FG-GRN", "STR", "target", 100, 3, null, "2% in LDPE");
+    await spec("FG-GRN", "SHADE", "judged", null, null, null, "2% in LDPE");
+    await spec("FG-GRN", "FPV", "max", 1.2, null);
+    await spec("RM-PGRN", "MOI", "max", 0.5, null);
+    await spec("RM-PGRN", "STR", "range", 97, 103, null, "0.5% in LDPE");
+  });
+  const testsOf = async (request) => (await db.query("SELECT id, test_id FROM lab_request_tests WHERE request_id = $1 ORDER BY id", [request])).rows;
+  /** Gives every test out, runs it, and locks the report. readings: by test, a number or true/false. */
+  const report = async (request, readings) => {
+    const rows = await testsOf(request);
+    const of = (t) => readings[Object.keys(test).find((k) => test[k] === t.test_id)];
+    const value = (v) => (typeof v === "boolean" ? [null, v] : [v, null]);
+    await as("LAB_INCHARGE", async () => { for (const t of rows) await db.query("SELECT allocate_lab_test($1, $2)", [t.id, users.LAB_OPERATOR]); });
+    await as("LAB_OPERATOR", async () => { for (const t of rows) await db.query("SELECT finish_lab_test($1, $2, $3, NULL)", [t.id, ...value(of(t))]); });
+    await as("LAB_INCHARGE", async () => {
+      for (const t of rows) await db.query("SELECT set_lab_reading($1, $2, $3)", [t.id, ...value(of(t))]);
+      await db.query("SELECT lock_lab_report($1, 'Rack 1')", [request]);
+    });
+  };
+  const ask = (who, kind, stage, o = {}) => as(who, () => val("SELECT raise_lab_request($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9)",
+    kind, stage, o.order ?? null, o.item ?? null, o.batch ?? null, o.kg ?? null, o.supplier ?? null, o.reference ?? null, o.remarks ?? null));
+  const [green, greenNext] = await as("PROD_HEAD", async () => [
+    await val("SELECT create_work_order($1, 600, current_date + 9, 0, NULL, '25 kg bags', NULL)", items["FG-GRN"]),
+    await val("SELECT create_work_order($1, 900, current_date + 14, 0, NULL, '25 kg bags', NULL)", items["FG-GRN"]),
+  ]);
+  await report(await ask("PRODUCTION", "production", "initial", { order: green, batch: 1, kg: 10 }), { MFI: 12.4, STR: 99.1, SHADE: true, FPV: 0.8 });
+  await report(await ask("PRODUCTION", "production", "final", { order: green, batch: 1, kg: 300 }), { MFI: 12.9, STR: 100.6, SHADE: true, FPV: 0.75 });
+  await report(await ask("PRODUCTION", "production", "final", { order: green, batch: 2, kg: 300 }), { MFI: 13.2, STR: 94.5, SHADE: true, FPV: 0.9 });
+  await ask("PRODUCTION", "production", "initial", { order: greenNext, batch: 1, kg: 10, remarks: "First charge of the new lot" });
+  const sample = await ask("PURCHASE", "purchase", "pre_shipment", { item: items["RM-PGRN"], supplier: "Demo Pigments Ltd", reference: "PO-DEMO-3, batch PG-118" });
+  await as("LAB_INCHARGE", async () => { for (const t of await testsOf(sample)) await db.query("SELECT allocate_lab_test($1, $2)", [t.id, users.LAB_OPERATOR]); });
 
   const bad = await val("SELECT count(*)::int FROM stock_mismatches");
   await db.end();

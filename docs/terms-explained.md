@@ -7,9 +7,9 @@ For each page: what it does, who enters on it, which Excel tab it matches, and w
 | Word | Meaning |
 |---|---|
 | **Pool** | The kind of stock, like a box it sits in: Quarantine, RM, Chips, FG, Washing, Reusable, Off Batch, Rejection, Scrap |
-| **Godown** | A building. In Ray Colors' sheet these are **Unit 1, Unit 2, Unit 3**. The demo calls them Demo Godown 1, 2, 3 |
+| **Godown** | A building. In Ray Colors' sheet these are **Unit 1, Unit 2, Unit 3**. The demo uses the same names |
 | **Bay** | A spot inside a godown (a rack, row or corner) such as Bay A. **Their sheet has no bays**; they came from the Store guide. If Ray Colors does not want them, each godown gets just one |
-| **Place** | Godown + bay, e.g. "Demo Godown 1 / Bay C" |
+| **Place** | Godown + bay, e.g. "Unit 1 / Bay C" |
 | **Lot** | One batch of material, with its own number. Bought material gets P00001, P00002…; made material gets the work order's lot, e.g. 00004. Demo stock from "before the ERP" has D-101 and so on |
 | **Supplier batch** | The batch number printed on the supplier's bag. Kept so a complaint can be traced back to the supplier |
 | **Kg** | Weight. The ERP always works in kg |

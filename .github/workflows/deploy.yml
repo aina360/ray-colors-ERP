@@ -1,0 +1,75 @@
+# Every push to main is tested; if the tests pass, the server is told to take it.
+# Deploying needs, in the repository's Settings > Secrets and variables > Actions:
+#   secrets   VPS_HOST, VPS_SSH_KEY, VPS_KNOWN_HOSTS   (deploy/setup-vps.sh prints all three)
+#   variable  DEPLOY_ENABLED = true                    (until then, only the tests run)
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci_super
+          TZ: Asia/Kolkata
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      TZ: Asia/Kolkata
+      NEXT_TELEMETRY_DISABLED: "1"
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # A throwaway database that exists only for this run.
+      DATABASE_URL_OWNER: postgres://rc_owner:ci_owner@127.0.0.1:5432/raycolors?sslmode=disable
+      DATABASE_URL_APP: postgres://rc_app:ci_app@127.0.0.1:5432/raycolors?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Make the database logins
+        run: >-
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1
+          -v owner_pw=ci_owner -v app_pw=ci_app -v report_pw=ci_report
+          -f packages/db/bootstrap/roles.sql
+        env:
+          PGPASSWORD: ci_super
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm run test:acceptance
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Tell the server to deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The server lets this key run one script only, whatever is asked for here.
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o ServerAliveInterval=30 "raycolors@$VPS_HOST"

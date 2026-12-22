@@ -56,11 +56,11 @@ export function Badge({ tone = "plain", children }: { tone?: "plain" | "good" | 
 }
 
 /** A white block. Without a title it starts straight with its note and buttons, under the screen's own title. */
-export function Panel({ title, note, action, children }: { title?: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
+export function Panel({ id, title, note, action, children }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-panel">
+    <section id={id} className="min-w-0 overflow-hidden rounded-xl bg-panel shadow-[0_1px_4px_rgb(35_20_54/0.1)]">
       {(title || note || action) && (
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-dashed border-line px-4 py-3.5">
           <div className="min-w-0">
             {title && <h2 className="text-base font-semibold">{title}</h2>}
             {note && <p className="max-w-[46rem] text-soft">{note}</p>}

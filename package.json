@@ -19,6 +19,8 @@
     "test:acceptance": "npm run --prefix packages/db test",
     "typecheck": "npm run --prefix packages/db typecheck && npm run --prefix apps/api typecheck && npm run --prefix apps/web typecheck",
     "test:e2e": "node tests/e2e/day-at-ray.mjs",
-    "test:plan": "node tests/e2e/test-plan.mjs"
+    "test:plan": "node tests/e2e/test-plan.mjs",
+    "test:entries": "node tests/e2e/entries.mjs",
+    "test:lab": "node tests/e2e/lab.mjs"
   }
 }

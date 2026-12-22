@@ -89,7 +89,8 @@ describe("QC", () => {
 
   test("only QC decides, reasons are needed, and never more than is there", async () => {
     const r = await receive("100");
-    for (const by of [incharge, rmHead, prodHead, mgmt]) await refused(decide(r.location, "clear", "10", null, by), "RC007", /Only QC/);
+    for (const by of [incharge, rmHead, prodHead]) await refused(decide(r.location, "clear", "10", null, by), "RC007", /Only QC/);
+    await decide(r.location, "hold", null, "Management may decide too", mgmt);
     await refused(decide(r.location, "reject", "10"), "RC008");
     await refused(decide(r.location, "hold", null), "RC008");
     await refused(decide(r.location, "maybe", "10", "x"), "RC008");
@@ -189,7 +190,7 @@ describe("traceability", () => {
     await issue(fgWo, await rmLocation(b.lotNo), "100");
     const product = (await one("SELECT product_id FROM work_orders WHERE id = $1", fgWo)).product_id;
     const fg = await stock({ by: rmHead, bay: G.bays[0]!, kg: "395", pool: "FG", item: product, lot: await made(fgWo, fgLot, "FG", "FG", product) });
-    await call(fgIncharge, "post_movement", fg.location, "DISPATCH", "95", null, null, "Order", "dispatch", "INV-77");
+    await call(fgIncharge, "post_movement", fg.location, "SAMPLE", "95", null, null, "Sample to party", "sample", "SMP-77");
 
     const back = (await app.query("SELECT * FROM trace_back($1)", [fgLot])).rows;
     expect(back.map((r) => r.lot_no).sort()).toEqual([fgLot, chipLot, a.lotNo, b.lotNo].sort());
@@ -199,7 +200,7 @@ describe("traceability", () => {
     const forward = (await app.query("SELECT * FROM trace_forward($1)", [a.batch])).rows;
     expect(forward.map((r) => r.lot_no)).toEqual([a.lotNo, chipLot, fgLot]);
     expect(forward[2]).toMatchObject({ depth: 2, stock_kg: "300.000" });
-    expect(forward[2].went_out).toMatch(/INV-77: 95\.000 kg/);
+    expect(forward[2].went_out).toMatch(/SMP-77: 95\.000 kg/);
     expect(forward[0].stock_kg).toBe("600.000");
   });
 

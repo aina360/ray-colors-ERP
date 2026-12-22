@@ -32,7 +32,7 @@ What the build assumes where *Store Module Build Guide v2* is silent or disagree
 | B12 | Who may enter for which pool | An incharge only for their position's pools; heads for any. The pool list in `seeds/01_masters.sql` is **our guess** |
 | B13 | Reserving more than is in stock | Allowed; free stock goes negative |
 | B14 | Moving between bays of one godown | One step, no challan |
-| B15 | Who decides for QC | Only positions marked `can_release_qc`, at first the QC Head. Store heads and Management cannot clear material |
+| B15 | Who decides for QC | Only positions marked `can_release_qc`: the QC Head, the Technical Head, the Lab Incharge and Management. Store heads cannot clear material. Management can be switched off in Setup, Positions. *(Management was added on 19 Dec so that it can enter everything itself.)* |
 | B16 | Who loads the opening balance | Any head prepares the draft. Management approves, but not lines they entered themselves, so a second Management user may be needed. Then it is locked for good |
 | B17 | Opening lots without a number | Own series: `OB00001`, `OB00002` … A 5-digit old lot number cannot be above the "last lot number used" |
 | B18 | Material return | Into the same lot it was issued from, at its old cost and age, never more than is still out. Only while the work order is open. It does not bring back a used-up reservation |
@@ -98,4 +98,49 @@ What their sheet does that the guide did not ask for, and how we read it (docs/e
 | Does a trial or R&D run need a work order? | No. It goes out to "Trial / R&D" with its reference, from any usable pool, by whoever keeps that pool |
 | Which movements need a reference? | Dispatch, sample and trial: the invoice, DC or trial number. A scrap or off-batch sale may go without, as the guide's rule 8 has it |
 | Washing categories | Their sheet sorts washing by colour. The demo adds White, Yellow, Brown, Violet and Blue beside the guide's four; Ray Colors adds the rest on Setup |
+| Job work and returnables (from their dispatch design) | Store sends them out and takes them back: Store → Out and back. While away they stay in stock as "Out to come back". Quarantine material cannot go out |
+| What comes back from job work | The same lot, at the same cost. If the process changes the material into a new item, tell us: that needs a new lot and is not built |
+| Process loss and material that never comes back | Loss is entered on receipt with a note. A head closes an outward to write off what is still out, with the reason |
+| ITC-04 | Built from the job work entries: sent, received, process loss, written off, with the job worker's GSTIN, state, HSN and value. Value is kg × the lot's cost unless typed. Confirm the CA wants this layout |
+| Units | The demo godowns are named Unit 1, Unit 2 and Unit 3, as in their sheet. Bays A, B and C are still only in the demo |
+| New positions | Sales Head, Sales, Accounts, KD Office and Security are added, with no pools. They do nothing in Store; the Sales module will give them their work |
 | Must the bag count match the standard pack? | Not checked today: 1,000 kg of a 25 kg pack is accepted in 39 or 41 bags, because bags may not all weigh the same. Only impossible packing (more loose kg than the total) is refused. Ask Ray Colors whether a count that cannot fit the standard pack should be refused or only warned (found while testing, G4) |
+
+## F. Sales, first part (from their dispatch design)
+
+Started with these defaults while the client's answers are awaited. **Confirm each.**
+
+| Question | Our answer for now |
+|---|---|
+| Replace their Ray Dispatch app, or run alongside? | Alongside, until they choose to switch. Nothing is copied from it |
+| Is there a "Supabase ERP"? | Not known. Nothing here depends on it. The "Ray Lab app" is a separate Google Sheets app planned for the same lab; section G replaces it |
+| Prices on sales orders? | None. The invoice is made in their accounting software; only its number and the e-way bill no. are entered |
+| How many products on one order? | One, as one row of their Sales Orders tab. Two products are two orders |
+| How does Security sign in? | Username and password like everyone. Security may let out a vehicle at any unit |
+| Who clears the gate at a unit with no guard? | Their notes: Unit 1 and 2 have a guard, Unit 3 is cleared by Dispatch. Setup, Godowns has "Who clears the gate" for each unit. Where it says no guard, the Dispatch Incharge can let a vehicle out too |
+| Transfers: by unit or by bay? | By unit. One challan goes from one unit to another (never to the same unit). The bay is only where the receiving unit puts each line; the form says so |
+| Reserved stock | A reservation is a claim by a work order on an item. It does not move stock, but it is taken off the free stock: free = in the godowns − reserved. Home's first card, the Stock screen, and the Reserve and Issue pop-ups all show it |
+| Who enters the invoice number? | Their notes: Dispatch, Accounts or Sales. Management too. Security and Store cannot |
+| Two products on one invoice? | Allowed, on the same party, the same vehicle and the same invoice date. Anything else with a used number is refused |
+| Who changes the unit a dispatch goes from? | Dispatch or Sales, until it is loaded. Every change is kept with its reason |
+| When does Sales show an alert? | Their notes: 2 hours after the dispatch is planned (or loaded) with no invoice, and 12 hours after the invoice with no departure |
+| Who loads? | Whoever keeps FG (Dispatch Incharge, FG Incharge) or a head. Lots must come from the unit the dispatch was planned from |
+| More or less than planned on the truck? | Less is fine; the rest of the claim is let go. More only up to the order's balance |
+| Who changes or closes an order? | The Sales Head (and Management). An order closes on its own when everything has gone |
+| A mistake after the invoice? | The loading can no longer be reversed in Store. The goods come back as a customer return |
+| Dispatch from Store's Move screen | Removed. Every customer dispatch now goes through Sales, so it always has an order, a vehicle and an invoice |
+
+## G. Lab, first part (from the Ray Lab conversation)
+
+The whole design is in lab-design.md. **Confirm each.**
+
+| Question | Our answer for now |
+|---|---|
+| A separate Google Sheets app, or part of the ERP? | Part of the ERP, so a lot, a product and a person are entered once. If the sheet app is already in use, its data must be brought over |
+| May a failed result be altered to release a lot? | **Built differently from what was asked.** A wrongly typed reading is corrected, and the report says Revision 1. Material outside its limits is released on deviation: the report keeps the measured value and says so. A certificate never shows a value nobody measured |
+| Is a lot stopped from loading until Final QC has passed? | Yes, every batch that was sent, if the product has QC parameters. Without parameters nothing changes |
+| Is received material stopped in Quarantine until the Lab has passed it? | Yes, if the item has QC parameters. Hold and reject are always possible |
+| Who clears it into RM after that? | Still a person, on Store → Quality: the Lab's pass allows it but moves nothing |
+| Who sees readings before the report is locked? | Lab Incharge, Technical Head, QC Head, Management and KD Office. The operator sees their own. Everyone else after the lock |
+| Which reports are printed? | Final QC and Purchase QC that passed or were released. Never a failed one |
+| Who corrects a locked reading or releases on deviation? | Lab Incharge and Technical Head (and Management). Not KD Office, not the QC Head |

@@ -53,12 +53,16 @@ time and never touch `raycolors`.
 | `packages/db/tests/sign-in.test.ts`, `api.test.ts` | Passwords, sessions, and what the API refuses |
 | `packages/db/tests/work-orders.test.ts` | The work order sheet's figures, worked out from real entries |
 | `packages/db/tests/store-gaps.test.ts` | Reorder levels, customer returns, trials, references on dispatch, washing colours |
-| `tests/e2e/day-at-ray.mjs` | End to end in a real browser: one working day, 41 steps, with a screenshot report (`npm run test:e2e`) |
+| `tests/e2e/day-at-ray.mjs` | End to end in a real browser: one working day, 49 steps, with a screenshot report (`npm run test:e2e`) |
+| `packages/db/tests/lab.test.ts`, `tests/e2e/lab.mjs` | The Lab: who may do what, when a reading may be seen, and what a report lets Store and Sales do (`npm run test:lab`) |
+| `tests/e2e/entries.mjs` | Who can enter what: all 20 sign-ins use **New entry**; Management saves one of everything; Sales against the Excel columns (`npm run test:entries`) |
 | `docs/test-plan.md` | The test roadmap: every login, phase by phase test cases with expected results, calculations to check, a bug template, and the findings. `npm run test:plan` runs it in a browser |
-| `docs/deploy-vps.md` | Putting the ERP on the Hostinger VPS at erp.raymasterbatch.com: DNS, server setup, HTTPS, go-live, backups and updates |
+| `docs/deploy-vps.md` | Putting the ERP on a Hostinger VPS, updated by pushing to GitHub (`deploy/`, `.github/workflows/deploy.yml`) |
 | `docs/terms-explained.md` | Every page and every column on it (bays, counted, book, gap, allowed, reserved, free…), who enters, and the Excel it matches |
 | `docs/deploy-render.md` | Putting the ERP online on Render: one service on one port, the steps and commands, plans, and what to do if it fails |
 | `docs/screens-explained.md` | Every sidebar page: what it shows, where its data comes from, who fills it, and the Excel tab it replaces; plus how data flows in the Excel today |
+| `docs/excel-photos.md` | A photo of the ERP screen that replaces each Excel tab, tab by tab (retake with `node tests/e2e/excel-photos.mjs`) |
+| `docs/sales-explained.md` | The Sales module for a newcomer: who does what from order to gate, the screens, and six tests |
 | `docs/store-explained.md` | The Store module for a newcomer: the pools, the flow, which Excel tab each screen replaces, and one test per tab |
 | `docs/presentation-guide.md` | The start-to-end script for showing the ERP to Ray Colors: who signs in, what to click, what they see, and how each figure is worked out |
 | `docs/demo-walkthrough.md` | How to present the ERP to Ray Colors, and where each box of the data map shows |

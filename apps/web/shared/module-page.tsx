@@ -1,9 +1,9 @@
 "use client";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { modules, slug } from "../modules/registry";
-import { getList, type Row } from "./lib";
+import { act, getList, type Row } from "./lib";
 import { useMe } from "./shell";
 import { ActionForm, Button, Modal, type FormSpec } from "./ui";
 
@@ -12,6 +12,8 @@ export type ScreenProps = {
   /** The screen's lists, by the part of their address after the slash: store/stock is data.stock */
   data: Data;
   open: (spec: FormSpec) => void;
+  /** Saves at once, without a form: for a single tap such as Start. */
+  run: (action: string, body: unknown, done: string) => void;
   /** Opens another screen of this module, optionally on one record. */
   go: (screen: string, record?: string) => void;
   record?: string;
@@ -44,11 +46,36 @@ export function useLists(addresses: string[]) {
   return { data, failed, load, ready: addresses.every((a) => data[keyOf(a)]) };
 }
 
-export function PageHead({ title, about }: { title: string; about?: string }) {
+/**
+ * Opens a form straight away when the New entry menu asked for it: ?new=receive opens forms.receive. The
+ * names are the `start` of each entry in modules/registry.ts. Give false for a form this person may not use.
+ */
+export function useStart(forms: Record<string, (() => void) | false>) {
+  const asked = useSearchParams().get("new");
+  const path = usePathname();
+  const router = useRouter();
+  const latest = useRef(forms);
+  useEffect(() => void (latest.current = forms));
+  useEffect(() => {
+    if (!asked) return;
+    const form = latest.current[asked];
+    if (form) form();
+    router.replace(path);   // so that a refresh, or coming back, does not open it again
+  }, [asked, path, router]);
+}
+
+/** The title, with the way back (Ray Colors > Store > Stock) at the right, as in the Paces layout. */
+export function PageHead({ title, about, trail = [], action }: { title: string; about?: string; trail?: string[]; action?: ReactNode }) {
   return (
-    <header className="pb-1 print:hidden">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {about && <p className="mt-0.5 max-w-[46rem] text-soft">{about}</p>}
+    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 pb-1 print:hidden">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {about && <p className="mt-0.5 max-w-[46rem] text-soft">{about}</p>}
+      </div>
+      <nav aria-label="You are here" className="flex items-center gap-1.5 pt-1.5 text-xs text-soft max-sm:hidden">
+        {["Ray Colors", ...trail].map((t, i, all) => <span key={t} className="flex items-center gap-1.5">{i > 0 && <ChevronRight size={12} aria-hidden />}<span className={i === all.length - 1 ? "text-brand" : ""}>{t}</span></span>)}
+      </nav>
+      {action}
     </header>
   );
 }
@@ -92,13 +119,28 @@ export function ModulePage({ code, screens }: { code: string; screens: Screen[] 
     (name: string, rec?: string) => router.push(`${mod.href}/${slug(name)}${rec ? `?record=${encodeURIComponent(rec)}` : ""}`),
     [router, mod],
   );
+  const running = useRef(false);
+  const [refused, setRefused] = useState<string>();
+  const run = useCallback(async (action: string, body: unknown, message: string) => {
+    if (running.current) return;   // a second tap before the first is saved
+    running.current = true;
+    setRefused(undefined);
+    try {
+      await act(action, body);
+      setDone(message);
+      await load();
+      reload();
+    } catch (e) { setRefused((e as Error).message); }
+    running.current = false;
+  }, [load, reload]);
   const { Component } = screen;
 
   return (
     <>
-      <PageHead title={screen.name} about={mod.screens!.find((s) => s.name === screen.name)?.about} />
+      <PageHead title={screen.name} trail={mod.screens!.length > 1 ? [mod.name, screen.name] : [mod.name]} about={mod.screens!.find((s) => s.name === screen.name)?.about} />
       <LoadState ready={ready} failed={failed} retry={load} />
-      {ready && <Component key={`${screen.name}|${record ?? ""}`} data={data} open={setSpec} go={go} record={record} />}
+      {refused && <p role="alert" className="rounded-lg bg-bad-soft px-4 py-3 text-bad">{refused}</p>}
+      {ready && <Component key={`${screen.name}|${record ?? ""}`} data={data} open={setSpec} run={run} go={go} record={record} />}
 
       {spec && (
         <ActionForm

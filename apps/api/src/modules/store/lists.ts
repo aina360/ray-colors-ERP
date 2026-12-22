@@ -6,7 +6,8 @@ export const lists: Record<string, List> = {
   waiting: `SELECT (SELECT count(*)::int FROM stock_position WHERE pool = 'QUARANTINE') AS qc,
           (SELECT count(*)::int FROM in_transit_stock) AS transfers,
           (SELECT count(*)::int FROM corrections WHERE status IN ('pending', 'head_approved')) AS corrections,
-          (SELECT count(*)::int FROM audit_rounds WHERE status = 'open') AS audits`,
+          (SELECT count(*)::int FROM audit_rounds WHERE status = 'open') AS audits,
+          (SELECT count(DISTINCT outward_id)::int FROM outward_balances WHERE away_kg > 0 AND expected_back < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue`,
   "opening-status": `SELECT o.status, o.approved_at, u.name AS approved_by, (SELECT last_number FROM lot_counters WHERE series = 'production') AS last_lot_no,
           (SELECT coalesce(sum(kg), 0)::numeric(14,3) FROM opening_balance_lines WHERE removed_at IS NULL) AS total_kg,
           (SELECT coalesce(sum(kg * cost_per_kg), 0)::numeric(20,2) FROM opening_balance_lines WHERE removed_at IS NULL) AS total_value,
@@ -19,10 +20,11 @@ export const lists: Record<string, List> = {
           gl.kg_received, gl.kg_cleared, gl.kg_held, gl.kg_rejected, gl.is_reversed
           FROM goods_inward_lines gl JOIN goods_inward g ON g.id = gl.goods_inward_id JOIN items i ON i.id = gl.item_id
           JOIN stock_lots l ON l.id = gl.lot_id JOIN app_users u ON u.id = g.received_by ORDER BY gl.id DESC LIMIT 200`,
-  "qc-waiting": `SELECT s.*, s.origin_date::text AS origin_date, g.grn_no, g.supplier, d.note AS held_note, du.name AS held_by
+  "qc-waiting": `SELECT s.*, s.origin_date::text AS origin_date, g.grn_no, g.supplier, d.note AS held_note, du.name AS held_by, lr.request_no AS lab_no, lr.status AS lab_status
           FROM stock_position s LEFT JOIN goods_inward_lines gl ON gl.lot_id = s.lot_id LEFT JOIN goods_inward g ON g.id = gl.goods_inward_id
           LEFT JOIN LATERAL (SELECT note, decided_by FROM qc_decisions q WHERE q.lot_id = s.lot_id AND q.decision = 'hold' ORDER BY q.id DESC LIMIT 1) d ON true
           LEFT JOIN app_users du ON du.id = d.decided_by
+          LEFT JOIN LATERAL (SELECT request_no, status FROM lab_requests x WHERE x.lot_id = s.lot_id AND x.stage = 'final_shipment' AND x.status <> 'cancelled' ORDER BY x.id DESC LIMIT 1) lr ON true
           WHERE s.pool = 'QUARANTINE' ORDER BY s.origin_date, s.location_id`,
   "qc-decisions": `SELECT d.id, d.decided_at, d.decision, d.kg, d.note, l.lot_no, i.item_name, u.name AS decided_by,
           EXISTS (SELECT 1 FROM movements x WHERE x.reverses_movement_id = d.movement_id) AS is_reversed
@@ -52,7 +54,7 @@ export const lists: Record<string, List> = {
   "trace-back": { params: ["lot"], sql: "SELECT t.*, t.grn_date::text AS grn_date FROM trace_back($1) t" },
   "trace-forward": { params: ["lot"], sql: "SELECT * FROM trace_forward($1)" },
   "lot-ledger": { params: ["lot"], sql: "SELECT * FROM lot_ledger($1)" },
-  valuation: `SELECT v.pool, p.name AS pool_name, coalesce(g.godown_name, 'In transit') AS place, v.kg::numeric(14,3), v.value::numeric(20,2),
+  valuation: `SELECT v.pool, p.name AS pool_name, coalesce(g.godown_name, v.outside) AS place, v.kg::numeric(14,3), v.value::numeric(20,2),
           sum(v.kg) OVER ()::numeric(14,3) AS all_kg, sum(v.value) OVER ()::numeric(20,2) AS all_value,
           sum(v.value) OVER () = (SELECT value FROM stock_value_from_movements) AS agrees
           FROM stock_valuation v JOIN places p ON p.code = v.pool LEFT JOIN godowns g ON g.id = v.godown_id ORDER BY p.sort_order, g.id NULLS LAST`,
@@ -68,6 +70,22 @@ export const lists: Record<string, List> = {
           FROM reservation_overrides o JOIN reservations r ON r.id = o.reservation_id JOIN movements m ON m.id = o.movement_id JOIN items i ON i.id = r.item_id
           GROUP BY r.item_id, i.item_name, o.issued_to_ref, r.holder_ref ORDER BY times DESC, last_at DESC`,
   alerts: "SELECT kind, ref, message, since FROM store_alerts ORDER BY since",
+  // Out and back, one row per line. "days_over" is how late it is; negative means days left.
+  outwards: `SELECT b.line_id, b.outward_id, b.outward_no, b.kind, b.outward_date::text, b.party, b.challan_no, b.po_no, b.purpose, b.dispatch_via, b.vehicle_no,
+          b.expected_back::text, b.closed_at, b.close_note, b.lot_no, b.pool, i.item_code, i.item_name, b.hsn_code, b.value_rs,
+          b.sent_kg, b.received_kg, b.loss_kg, b.written_off_kg, b.away_kg, w.gstin, w.state, u.name AS sent_by,
+          sg.godown_name || ' / ' || sb.name AS from_spot,
+          ((now() AT TIME ZONE 'Asia/Kolkata')::date - b.expected_back) AS days_over
+          FROM outward_balances b JOIN items i ON i.id = b.item_id JOIN app_users u ON u.id = b.sent_by
+          LEFT JOIN job_workers w ON w.id = b.job_worker_id
+          JOIN stock_locations s ON s.id = b.source_location_id JOIN godowns sg ON sg.id = s.godown_id JOIN sub_locations sb ON sb.id = s.sub_location_id
+          ORDER BY (b.away_kg > 0) DESC, b.outward_id DESC, b.line_id LIMIT 500`,
+  "outward-receipts": `SELECT r.id, ol.outward_id, r.outward_line_id AS line_id, r.kind, r.kg, r.received_date::text, r.their_challan_no, r.note, u.name AS entered_by, r.is_reversed
+          FROM outward_receipts r JOIN outward_lines ol ON ol.id = r.outward_line_id JOIN app_users u ON u.id = r.entered_by ORDER BY r.id`,
+  "job-workers": "SELECT id, name, gstin, state FROM job_workers WHERE is_active ORDER BY name",
+  // ITC-04: what went to job workers and what came back, by date.
+  itc04: `SELECT row_number() OVER (ORDER BY on_date, outward_no, array_position(ARRAY['sent', 'received', 'process loss', 'written off'], direction))::int AS key, direction, on_date::text, outward_no, challan_no, their_challan_no,
+          job_worker, gstin, state, item_code, item_name, hsn_code, lot_no, kg, value_rs, process FROM itc04_register ORDER BY on_date, outward_no, array_position(ARRAY['sent', 'received', 'process loss', 'written off'], direction)`,
   reorder: "SELECT * FROM item_reorder ORDER BY needs_reorder DESC, item_name",
   // "Used in lot" and "quantity used", as on their Rejected Material sheet, come from the issues.
   "customer-returns": `SELECT r.id, r.return_no, r.return_date::text, r.party, i.item_code, i.item_name, r.from_lot_no, r.kg, r.reason, r.instructions, r.is_reversed,

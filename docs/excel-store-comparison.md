@@ -39,7 +39,7 @@ recorded here: tab names, column headings and how they work. No figures, parties
 | 5 | Washing categories by colour | **Built.** Setup → Washing categories: a head adds a colour or switches one off; lots keep their tag |
 | 6 | Extra pass / capacity note on production | The note on Record production takes it today; a separate field can come with Production planning |
 
-Checked by `packages/db/tests/store-gaps.test.ts` (10 tests) and part 9 of the browser test (`npm run test:e2e`, 41 steps).
+Checked by `packages/db/tests/store-gaps.test.ts` (10 tests) and part 9 of the browser test (`npm run test:e2e`, 49 steps).
 
 ## What to settle with Ray Colors
 

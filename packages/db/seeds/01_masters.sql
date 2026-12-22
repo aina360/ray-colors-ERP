@@ -6,13 +6,25 @@ INSERT INTO positions (position_code, position_name, is_head, is_management, poo
   ('RM_HEAD',      'RM Store Head',                   true,  false, '{QUARANTINE,RM,CHIPS}', false),
   ('FG_HEAD',      'FG Store Head',                   true,  false, '{FG}', false),
   ('QC_HEAD',      'QC Head',                         true,  false, '{}', true),
-  ('TECH_HEAD',    'Technical Head',                  true,  false, '{}', false),
-  ('MANAGEMENT',   'Management',                      true,  true,  '{}', false),
+  ('TECH_HEAD',    'Technical Head',                  true,  false, '{}', true),
+  ('MANAGEMENT',   'Management',                      true,  true,  '{}', true),
   ('RM_INCHARGE',  'RM Store Incharge',               false, false, '{QUARANTINE,RM,CHIPS}', false),
   ('WR_INCHARGE',  'Washing & Reusable Incharge',     false, false, '{WASHING,REUSABLE}', false),
   ('OBR_INCHARGE', 'Off Batch / Rejection Incharge',  false, false, '{OFF_BATCH,REJECTION,SCRAP}', false),
   ('FG_INCHARGE',  'FG Stock Incharge',               false, false, '{FG}', false),
-  ('DISPATCH',     'Dispatch Incharge',               false, false, '{FG}', false)
+  ('DISPATCH',     'Dispatch Incharge',               false, false, '{FG}', false),
+  -- From Ray Colors' dispatch design. None of them keeps a pool: they will plan, invoice,
+  -- approve and clear the gate in the Sales module.
+  ('SALES_HEAD',   'Sales Head',                      false, false, '{}', false),
+  ('SALES',        'Sales',                           false, false, '{}', false),
+  ('ACCOUNTS',     'Accounts',                        false, false, '{}', false),
+  ('KD_OFFICE',    'KD Office',                       false, false, '{}', false),
+  ('SECURITY',     'Security',                        false, false, '{}', false),
+  -- The Lab, and the two who ask it for tests.
+  ('LAB_INCHARGE', 'Lab Incharge',                    false, false, '{}', true),
+  ('LAB_OPERATOR', 'Lab Operator',                    false, false, '{}', false),
+  ('PRODUCTION',   'Production',                      false, false, '{}', false),
+  ('PURCHASE',     'Purchase',                        false, false, '{}', false)
 ON CONFLICT (position_code) DO NOTHING;
 
 INSERT INTO washing_categories (category_code, name) VALUES

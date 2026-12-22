@@ -21,7 +21,7 @@ afterAll(async () => {
 
 describe("raw rc_app connection", () => {
   test("cannot write any stock table, even inside a user's transaction", async () => {
-    const masters = ["godowns", "sub_locations", "items", "washing_categories", "positions", "app_users"];
+    const masters = ["godowns", "sub_locations", "items", "washing_categories", "job_workers", "parties", "positions", "app_users"];
     const { rows } = await app.query(`SELECT relname AS t FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'`);
     for (const { t } of rows) {
       const p = await one("SELECT has_table_privilege('rc_app', $1, 'INSERT') AS i, has_any_column_privilege('rc_app', $1, 'UPDATE') AS u, has_table_privilege('rc_app', $1, 'DELETE, TRUNCATE') AS d", t);
@@ -33,12 +33,12 @@ describe("raw rc_app connection", () => {
   test("can execute only the public functions, never an internal one", async () => {
     const { rows } = await app.query(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND has_function_privilege('rc_app', oid, 'EXECUTE') ORDER BY 1`);
     expect(rows.map((r) => r.proname)).toEqual([
-      "add_lot_tag", "add_opening_lines", "adjust_work_order", "approve_correction", "approve_opening_balance", "begin_sign_in", "change_password", "clear_audit_round",
-      "create_audit_round", "create_work_order", "end_session", "end_work_order", "flag_non_moving", "give_sign_in", "issue_material",
-      "issue_materials", "lot_ledger", "post_movement", "qc_decide", "raise_correction", "receive_customer_return", "receive_goods",
-      "receive_transfer", "record_count", "record_work_order_output", "reject_correction", "release_reservations", "remove_opening_line",
-      "reserve", "return_material", "reverse_movement", "send_transfer", "session_person", "set_last_lot_no",
-      "standard_packing", "start_session", "trace_back", "trace_forward", "update_work_order",
+      "add_lab_request_test", "add_lot_tag", "add_opening_lines", "adjust_sales_order", "adjust_work_order", "allocate_lab_test", "approve_correction", "approve_opening_balance", "begin_sign_in", "cancel_dispatch", "cancel_lab_request", "change_dispatch_unit", "change_password", "clear_audit_round", "close_outward", "close_sales_order", "correct_lab_reading",
+      "create_audit_round", "create_sales_order", "create_work_order", "drop_lab_request_test", "end_session", "end_work_order", "finish_lab_test", "flag_non_moving", "give_sign_in", "invoice_dispatch", "issue_material",
+      "issue_materials", "lab_tests_for_me", "let_out_dispatch", "load_dispatch", "lock_lab_report", "lot_ledger", "move_lab_test", "plan_dispatch", "post_movement", "qc_decide", "raise_correction", "raise_lab_request", "receive_customer_return", "receive_goods", "receive_outward",
+      "receive_transfer", "record_count", "record_work_order_output", "reject_correction", "release_lab_request", "release_reservations", "remove_opening_line",
+      "reserve", "retest_lab_request", "return_material", "reverse_movement", "save_lab_spec", "save_lab_test", "send_outward", "send_transfer", "session_person", "set_filler_free", "set_lab_reading", "set_last_lot_no",
+      "standard_packing", "start_lab_test", "start_session", "trace_back", "trace_forward", "update_work_order",
     ]);
   });
 

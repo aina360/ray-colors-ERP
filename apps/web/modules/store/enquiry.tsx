@@ -6,6 +6,7 @@ import type { ScreenProps } from "../../shared/module-page";
 import { Badge, Button, inputClass, Panel, Table } from "../../shared/ui";
 import { signed } from "./common";
 import { LotLink } from "./entry";
+import { Itc04 } from "./outwards";
 
 export function Godowns({ data, go }: ScreenProps) {
   const godowns = [...new Map(data.places!.map((b) => [b.godown_id as string, b.godown_name as string])).entries()];
@@ -131,7 +132,7 @@ export function Trace({ record, go }: ScreenProps) {
 
 // ----------------------------------------------------------------- reports
 
-const screenFor: Record<string, string> = { transfer_late: "Transfers", correction_waiting: "Corrections", balance_wrong: "Movements", reorder: "Stock" };
+const screenFor: Record<string, string> = { transfer_late: "Transfers", correction_waiting: "Corrections", balance_wrong: "Movements", reorder: "Stock", outward_overdue: "Out and back" };
 
 export function Reports({ data, go }: ScreenProps) {
   const value = data.valuation!;
@@ -180,6 +181,22 @@ export function Reports({ data, go }: ScreenProps) {
           ))}
         </Table>
       </Panel>
+
+      <Panel title="Out to come back" note="Job work and returnables still away, latest due first. Receive them on Out and back.">
+        <Table head={["Outward", "With", "Material", { n: "Still out" }, "Due back"]} empty="Nothing is out.">
+          {data.outwards!.filter((o) => !isZero(o.away_kg)).sort((a, b) => b.days_over - a.days_over).map((o) => (
+            <tr key={o.line_id}>
+              <td className="font-medium whitespace-nowrap">{o.outward_no}<span className="block text-xs font-normal text-soft">{o.kind === "job_work" ? "Job work" : "Returnable"} · {day(o.outward_date)}</span></td>
+              <td>{o.party}<span className="block text-xs text-soft">{o.purpose}</span></td>
+              <td>{o.item_name}<LotLink lot={o.lot_no} go={go} /></td>
+              <td className="num">{kg(o.away_kg)}</td>
+              <td className={`whitespace-nowrap ${o.days_over > 0 ? "font-semibold text-bad" : ""}`}>{day(o.expected_back)}{o.days_over > 0 && <span className="block text-xs">{o.days_over} days late</span>}</td>
+            </tr>
+          ))}
+        </Table>
+      </Panel>
+
+      <Itc04 rows={data.itc04!} />
 
       <Panel title="Stock value" note={!total ? undefined : total.agrees ? `Total ${rupees(total.all_value)} for ${kg(total.all_kg)} kg. Worked out again from every movement, it gives the same figure.` : "This does not agree with the movement records. Stop and call support."}>
         <Table head={["Pool", "Place", { n: "Kg" }, { n: "Value" }]} empty="No stock.">

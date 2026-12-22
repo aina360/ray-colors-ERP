@@ -105,10 +105,11 @@ describe("trials and what leaves the company", () => {
     expect(await one("SELECT to_place, doc_ref FROM movements WHERE lot_id = $1 ORDER BY id DESC LIMIT 1", s.lot)).toEqual({ to_place: "TRIAL", doc_ref: "MOR EXP RD 25-22" });
   });
 
-  test("a dispatch needs its invoice or DC number", async () => {
+  test("a sample needs its reference; a dispatch goes only through Sales", async () => {
     const s = await stock({ by: rmHead, bay: G.bays[0]!, kg: "100", pool: "FG", item: await makeItem("FG") });
-    await refused(call(fgIncharge, "post_movement", s.location, "DISPATCH", "10", null, null, "Order", "dispatch", "  "), "RC008", /invoice or DC number/);
-    await call(fgIncharge, "post_movement", s.location, "DISPATCH", "10", null, null, "Order", "dispatch", "RC/1093/25-26");
+    await refused(call(fgIncharge, "post_movement", s.location, "SAMPLE", "10", null, null, "Sample", "sample", "  "), "RC008", /invoice or DC number/);
+    await call(fgIncharge, "post_movement", s.location, "SAMPLE", "10", null, null, "Sample", "sample", "RC/1093/25-26");
+    await refused(call(fgIncharge, "post_movement", s.location, "DISPATCH", "10", null, null, "Order", "dispatch", "INV-1"), "RC002", /Sales → Dispatch/);
   });
 });
 

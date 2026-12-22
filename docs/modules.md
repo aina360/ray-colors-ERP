@@ -43,7 +43,8 @@ The app cannot call them directly. `app.user_id` must be set, as it always is fo
 | `store_reserve(holder_type, holder_ref, to_place, item, pool, kg, lot, location, needed_by)` | Claim stock for any document |
 | `store_release(holder_type, holder_ref, reason)` | Let go of what a document still holds |
 
-Read from: `item_stock` (total, reserved, free, in transit), `stock_position`, `in_transit_stock`,
+Read from: `item_stock` (total, reserved, free, in transit, away), `stock_position`, `in_transit_stock`,
+`outward_balances` (job work and returnables still away), `itc04_register`,
 `open_reservations`, `movements`, `work_order_usage` (what each issue really used: issued less returned,
 with reversed entries left out), and the functions `trace_back`, `trace_forward` and `lot_ledger`.
 
@@ -70,10 +71,15 @@ A new kind of document is a new row in `doc_types`, plus its routes in `pool_rou
 | Module | Takes from Store | Gives to Store |
 |---|---|---|
 | Work orders | free stock, cost of each issue | reservations; closure output into FG, Chips, Washing, Reusable, Off Batch, Scrap (`closure`) |
-| QC | what is in Quarantine | tests behind `qc_decide()`, which already releases to RM or returns to the supplier (`qc`) |
-| Dispatch | free finished goods | reservations and `dispatch` movements |
+| Lab (built, first part) | the lots of work orders, and what is received into Quarantine | no stock. `qc_decide()` refuses to clear, and `load_dispatch()` to load, a lot the Lab has not passed. Only for items with QC parameters |
+| Sales (built, first part) | free finished goods | reservations for each planned dispatch, and the `dispatch` movement when it is loaded (`load_dispatch`) |
 | Purchase | free and reserved stock, last landed rate | nothing directly; its orders are received through goods inward |
 | Costing | `work_order_usage` (net kg and cost per kg) | nothing |
+| Sales, next | `outward_balances` for material at a party | will take over `sample`; job work and returnables stay in Store (`outward`) |
+
+**Out and back.** Store owns the `outward` document: `send_outward`, `receive_outward` and `close_outward`.
+Material away sits in the place `AWAY` ("Out to come back"), like `TRANSIT`: in no godown, still counted in
+`item_stock.away_kg`, value and trace. It comes back into the same lot at the same cost.
 
 `packages/db/tests/modules.test.ts` has a small working Production and Dispatch stand-in. Start a new
 module by copying the pattern there.
@@ -84,7 +90,14 @@ module by copying the pattern there.
 2. **Work orders**: built (module code `production`), following Ray Colors' Excel sheet. It extends `work_orders`,
    owns the `closure` document through `record_work_order_output()`, and shows `work_order_register`, one row per lot
    with the sheet's columns. Issuing and returning stay with the store. Still to come: lot recipes and material requests.
-3. **QC**: takes over release from the simple version in Store.
-4. **Dispatch**, then **Purchase** and **Costing**.
+3. **Sales**: first part built (module code `sales`, docs/sales-explained.md): parties, sales orders and each dispatch from
+   plan to gate. It owns the `dispatch` document: `pool_routes.via` is set, so Store's Move screen no longer offers Dispatch,
+   and `_dispatch_on_reverse` refuses to undo a loading once it is invoiced. Still to come: samples and misc outwards with
+   their approvals, courier entries, sales reports.
+4. **Lab**: first part built (module code `lab`, docs/lab-design.md). It is joined by three triggers, so Store and Sales do not
+   know about it: on `goods_inward_lines` (raises the request), `qc_decisions` and `dispatch_lines` (refuse until passed).
+   `lab_lot_status` says where a lot stands with Final QC. Readings are read only through `lab_tests_for_me()`, which hides
+   them until the report is locked; a list that depends on who is asking has `personal: true`. Parts 2 to 7 are still to come.
+5. **Purchase** and **Costing**.
 
 Before any of it is used outside this computer it needs a server with HTTPS, its own passwords, and backups.

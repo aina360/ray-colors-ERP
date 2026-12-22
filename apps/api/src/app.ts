@@ -36,8 +36,8 @@ export function createApp() {
     const list = own(modules.get(req.params.module)?.lists, req.params.list);
     if (!list) return next();
     if (typeof list === "string") return void res.json((await pool.query(list)).rows);
-    const values = list.params.map((p) => z.string(`${p} is missing`).trim().min(1).max(100).parse(req.query[p]));
-    res.json((await pool.query(list.sql, values)).rows);
+    const values = (list.params ?? []).map((p) => z.string(`${p} is missing`).trim().min(1).max(100).parse(req.query[p]));
+    res.json(list.personal ? await asPerson(req.person, list.sql, values) : (await pool.query(list.sql, values)).rows);
   });
 
   app.post("/api/:module/:action", async (req, res, next) => {

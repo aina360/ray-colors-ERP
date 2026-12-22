@@ -2,7 +2,7 @@
 // Masters every module shares. Nothing is deleted here, only switched off.
 import { Copy, KeyRound, Pencil, Plus } from "lucide-react";
 import { isZero, kg, time, type Row } from "../../shared/lib";
-import { ModulePage, type Screen, type ScreenProps } from "../../shared/module-page";
+import { ModulePage, useStart, type Screen, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, More, Panel, Table, useFind, type Field } from "../../shared/ui";
 
@@ -26,6 +26,7 @@ function WashingCategories({ data, open }: ScreenProps) {
     });
   const edit = (c: Row) =>
     open({ title: `Change ${c.category_code}`, action: "core/edit-washing-category", button: "Save", done: "Category saved", fields: [{ name: "name", label: "Name", initial: c.name }, inUse(c)], body: (v) => ({ ...onOff(v), id: c.id }) });
+  useStart({ category: me.is_head && add });
   return (
     <Panel note="A washing lot is tagged with its colour so it can be found and used in the right batch." action={me.is_head && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New category</Button>}>
       <Table head={["Code", "Name", { n: "Lots tagged" }, ""]} empty="No categories yet.">
@@ -35,6 +36,36 @@ function WashingCategories({ data, open }: ScreenProps) {
             <td>{c.name}<Off r={c} /></td>
             <td className="num">{c.lots}</td>
             <td className="text-right">{me.is_head && <Button small onClick={() => edit(c)}>Change</Button>}</td>
+          </tr>
+        ))}
+      </Table>
+    </Panel>
+  );
+}
+
+// Who material goes to for job work. ITC-04 lists each one with GSTIN and state.
+function JobWorkers({ data, open }: ScreenProps) {
+  const { me } = useMe();
+  const fields = (w?: Row): Field[] => [
+    { name: "name", label: "Name", initial: w?.name },
+    { name: "gstin", label: "GSTIN", optional: true, initial: w?.gstin ?? "", hint: "15 letters and digits. Leave empty for an unregistered job worker." },
+    { name: "state", label: "State", initial: w?.state ?? "Gujarat" },
+    { name: "address", label: "Address", type: "note", optional: true, initial: w?.address ?? "" },
+  ];
+  const add = () => open({ title: "New job worker", action: "core/add-job-worker", button: "Add", done: "Job worker added", fields: fields(), body: (v) => v });
+  const edit = (w: Row) =>
+    open({ title: `Change ${w.name}`, action: "core/edit-job-worker", button: "Save", done: "Job worker saved", fields: [...fields(w), inUse(w)], body: (v) => ({ ...onOff(v), id: w.id }) });
+  useStart({ "job-worker": me.is_head && add });
+  return (
+    <Panel note="Material sent for a process goes to one of these, from Store, Out and back." action={me.is_head && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New job worker</Button>}>
+      <Table head={["Name", "GSTIN", "State", { n: "Outwards" }, ""]} empty="No job workers yet.">
+        {data["all-job-workers"]!.map((w) => (
+          <tr key={w.id}>
+            <td className="font-medium">{w.name}<Off r={w} />{w.address && <span className="block text-xs font-normal text-soft">{w.address}</span>}</td>
+            <td className="whitespace-nowrap">{w.gstin ?? <span className="text-soft">Unregistered</span>}</td>
+            <td>{w.state}</td>
+            <td className="num">{w.outwards}</td>
+            <td className="text-right">{me.is_head && <Button small onClick={() => edit(w)}>Change</Button>}</td>
           </tr>
         ))}
       </Table>
@@ -61,6 +92,7 @@ function Items({ data, open }: ScreenProps) {
       title: `Change ${i.item_code}`, action: "core/edit-item", button: "Save", done: "Item saved",
       fields: [{ name: "name", label: "Name", initial: i.item_name }, ...levels(i), inUse(i)], body: (v) => ({ ...onOff(v), id: i.id }),
     });
+  useStart({ item: me.is_head && add });
   return (
     <Panel action={<>{find}{me.is_head && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New item</Button>}</>}>
       <Table head={["Code", "Name", "Type", { n: "Standard pack" }, { n: "Minimum" }, { n: "Reorder qty" }, ""]} empty={data["all-items"]!.length ? "Nothing matches." : "No items yet."}>
@@ -82,28 +114,30 @@ function Items({ data, open }: ScreenProps) {
 
 function Godowns({ data, open }: ScreenProps) {
   const { me } = useMe();
+  const guard = (g?: Row): Field => ({ name: "hasGuard", label: "Who clears the gate", type: "select", initial: String(g?.has_guard ?? true), options: [{ value: "true", label: "Security" }, { value: "false", label: "No guard: Dispatch Incharge or Security" }] });
   const add = () =>
     open({
       title: "New godown", action: "core/add-godown", button: "Add", done: "Godown added. Now add its bays",
-      fields: [{ name: "code", label: "Short code", hint: "Used when loading stock from a spreadsheet, for example G4." }, { name: "name", label: "Name" }, { name: "address", label: "Address", optional: true, hint: "Printed on challans." }],
-      body: (v) => v,
+      fields: [{ name: "code", label: "Short code", hint: "Used when loading stock from a spreadsheet, for example G4." }, { name: "name", label: "Name" }, { name: "address", label: "Address", optional: true, hint: "Printed on challans." }, guard()],
+      body: (v) => ({ ...v, hasGuard: v.hasGuard === "true" }),
     });
   const edit = (g: Row) =>
     open({
       title: `Change ${g.godown_name}`, action: "core/edit-godown", button: "Save", done: "Godown saved",
-      fields: [{ name: "name", label: "Name", initial: g.godown_name }, { name: "address", label: "Address", optional: true, initial: g.site_address ?? "" }, inUse(g)],
-      body: (v) => ({ ...onOff(v), id: g.id }),
+      fields: [{ name: "name", label: "Name", initial: g.godown_name }, { name: "address", label: "Address", optional: true, initial: g.site_address ?? "" }, guard(g), inUse(g)],
+      body: (v) => ({ ...onOff(v), hasGuard: v.hasGuard === "true", id: g.id }),
     });
   const addBay = (g: Row) =>
     open({ title: `New bay in ${g.godown_name}`, action: "core/add-bay", button: "Add", done: "Bay added", fields: [{ name: "code", label: "Short code" }, { name: "name", label: "Name" }], body: (v) => ({ ...v, godownId: g.id }) });
   const editBay = (b: Row) =>
     open({ title: `Change ${b.name}`, action: "core/edit-bay", button: "Save", done: "Bay saved", fields: [{ name: "name", label: "Name", initial: b.name }, inUse(b)], body: (v) => ({ ...onOff(v), id: b.id }) });
+  useStart({ godown: me.is_head && add });
   return (
     <>
       {me.is_head && <div><Button tone="main" onClick={add}><Plus size={16} aria-hidden />New godown</Button></div>}
       {data["all-godowns"]!.map((g) => (
         <Panel
-          key={g.id} title={`${g.godown_code} · ${g.godown_name}${g.is_active ? "" : " (switched off)"}`} note={g.site_address ?? "No address yet"}
+          key={g.id} title={`${g.godown_code} · ${g.godown_name}${g.is_active ? "" : " (switched off)"}`} note={`${g.site_address ?? "No address yet"} · ${g.has_guard ? "Security clears the gate" : "No guard: Dispatch clears the gate"}`}
           action={me.is_head && <><Button onClick={() => edit(g)}>Change</Button><Button onClick={() => addBay(g)}><Plus size={16} aria-hidden />New bay</Button></>}
         >
           <Table head={["Bay code", "Name", ""]} empty="No bays yet. Stock can only be put in a bay.">
@@ -153,6 +187,7 @@ function People({ data, open }: ScreenProps) {
       after: (password) => <TemporaryPassword username={username} password={String(password)} />,
     });
   };
+  useStart({ person: me.is_management && add });
   return (
     <Panel action={me.is_management && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New person</Button>}>
       <Table head={["Name", "Position", "Username", "Last signed in", ""]} empty="Nobody yet.">
@@ -210,6 +245,7 @@ const screens: Screen[] = [
   { name: "Items", Component: Items, lists: ["core/all-items"] },
   { name: "Godowns", Component: Godowns, lists: ["core/all-godowns", "core/all-bays"] },
   { name: "Washing categories", Component: WashingCategories, lists: ["core/all-washing-categories"] },
+  { name: "Job workers", Component: JobWorkers, lists: ["core/all-job-workers"] },
   { name: "People", Component: People, lists: ["core/all-users", "core/positions"] },
   { name: "Positions", Component: Positions, lists: ["core/positions", "core/pools"] },
 ];

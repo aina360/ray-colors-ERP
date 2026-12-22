@@ -105,7 +105,7 @@ await step("S1", "Home shows everything", { user: "management", expected: "Four 
   await b.goto("/");
   await b.until(`return document.querySelector("main").innerText.includes("Stock value by kind")`, "the Home charts");
   const t = await text();
-  const missing = ["Value at cost", "Moving and non-moving", "Open work orders", "Waiting for you", "Stock by pool", "Age of stock", "Latest movements"].filter((x) => !t.includes(x));
+  const missing = ["Value at cost", "Moving and non-moving", "Open work orders", "Waiting for you", "Stock by pool", "Age of stock", "Latest movements"].filter((x) => !t.toLowerCase().includes(x.toLowerCase()));
   expect(!missing.length, `Missing on Home: ${missing.join(", ")}`);
 });
 
@@ -127,21 +127,21 @@ await step("S2", "Every screen opens", { user: "management", expected: "Each of 
 });
 
 const search = async (q) => {
-  await b.js(`$.put(document.querySelector("aside [role=search] input"), arg)`, q);
+  await b.js(`$.put(document.querySelector("header [role=search] input"), arg)`, q);
   await b.sleep(500);
 };
 await step("S3", "Search finds a screen", { user: "management", expected: "Typing audit lists Audits; Enter opens it." }, async () => {
   await b.goto("/");
   await search("audit");
-  const first = await b.js(`return $.words(document.querySelector("aside [aria-label='Search results'] a"))`);
+  const first = await b.js(`return $.words(document.querySelector("header [aria-label='Search results'] a"))`);
   expect(first.startsWith("Audits"), `First result is ${first}`);
-  await b.js(`document.querySelector("aside [role=search]").requestSubmit()`);
+  await b.js(`document.querySelector("header [role=search]").requestSubmit()`);
   await b.until(`return location.pathname === "/store/audits"`, "Audits to open");
 });
 
 await step("S4", "Search traces a lot", { user: "management", expected: "Typing D-104 and Enter opens Trace for that lot." }, async () => {
   await search("D-104");
-  await b.js(`document.querySelector("aside [role=search]").requestSubmit()`);
+  await b.js(`document.querySelector("header [role=search]").requestSubmit()`);
   await b.until(`return location.pathname === "/store/trace" && location.search.includes("D-104")`, "Trace to open");
   return await here();
 });
@@ -384,7 +384,7 @@ await step("R14", "The FG incharge cannot receive a customer return", { user: "f
   await b.sleep(800);
   expect(!(await b.has("Receive a return")), "Offered Receive a return");
   const item = await one(`SELECT id FROM items WHERE item_code = 'FG-BLK'`);
-  const bay = await one(`SELECT s.id FROM sub_locations s JOIN godowns g ON g.id = s.godown_id WHERE g.godown_name = 'Demo Godown 3' AND s.name = 'Bay C'`);
+  const bay = await one(`SELECT s.id FROM sub_locations s JOIN godowns g ON g.id = s.godown_id WHERE g.godown_name = 'Unit 3' AND s.name = 'Bay C'`);
   return apiRefused(await api("store/receive-customer-return", { party: "Plan", itemId: item.id, fromLotNo: "D-114", kg: "5", subLocationId: bay.id, reason: "Plan R14" }));
 });
 
@@ -401,7 +401,7 @@ const receive = async (lines, { supplier = "Plan Supplier Pvt Ltd", po = "PO-PLA
   }
   return b.submit();
 };
-const G1 = { Item: "Phthalo Blue", "Supplier batch no.": "TP-G1-001", Kg: "1000", "Landed rate per kg": "850", Bags: "40", "Put in": "Demo Godown 1 / Bay C" };
+const G1 = { Item: "Phthalo Blue", "Supplier batch no.": "TP-G1-001", Kg: "1000", "Landed rate per kg": "850", Bags: "40", "Put in": "Unit 1 / Bay C" };
 let lotG = "";
 await step("G1", "Receive goods into Quarantine", { user: "rm.incharge", expected: "A GRN; the line gets a new P lot in Quarantine, not RM." }, async () => {
   saved(await receive([G1]));
@@ -412,8 +412,8 @@ await step("G1", "Receive goods into Quarantine", { user: "rm.incharge", expecte
 
 await step("G2", "Each line gets its own lot", { user: "rm.incharge", expected: "Two lines, two lot numbers." }, async () => {
   saved(await receive([
-    { Item: "Titanium Dioxide", "Supplier batch no.": "TP-G2-A", Kg: "250", "Landed rate per kg": "310", Bags: "10", "Put in": "Demo Godown 1 / Bay A" },
-    { Item: "Calcium Carbonate", "Supplier batch no.": "TP-G2-B", Kg: "500", "Landed rate per kg": "18", Bags: "10", "Put in": "Demo Godown 3 / Bay A" },
+    { Item: "Titanium Dioxide", "Supplier batch no.": "TP-G2-A", Kg: "250", "Landed rate per kg": "310", Bags: "10", "Put in": "Unit 1 / Bay A" },
+    { Item: "Calcium Carbonate", "Supplier batch no.": "TP-G2-B", Kg: "500", "Landed rate per kg": "18", Bags: "10", "Put in": "Unit 3 / Bay A" },
   ]));
   const a = await lotOf("TP-G2-A"), c = await lotOf("TP-G2-B");
   expect(a && c && a !== c, `Lots ${a} and ${c}`);
@@ -496,7 +496,7 @@ await step("ST2", "Moving within a godown keeps the total", { user: "rm.incharge
   await b.menu(`lot ${lotG}`, "Move or send out");
   await b.fill({ "Goes to": "Another bay in this godown", Bay: "Bay A", Kg: "10", Reason: "Plan ST2" });
   saved(await b.submit());
-  expect((await qty(lotG, "RM")) === 800 && (await qty(lotG, "RM", "Demo Godown 1", "Bay A")) === 10, "Total changed or nothing in Bay A");
+  expect((await qty(lotG, "RM")) === 800 && (await qty(lotG, "RM", "Unit 1", "Bay A")) === 10, "Total changed or nothing in Bay A");
 });
 
 await step("ST3", "Sending out more than the lot has is refused", { user: "rm.incharge", expected: "5,000 kg from a 790 kg spot is refused; stock never goes below zero." }, async () => {
@@ -521,12 +521,13 @@ await step("ST4", "A trial needs its reference", { user: "rm.incharge", expected
   return `${r} Then sent with RD-PLAN-4.`;
 });
 
-await step("ST5", "A dispatch needs an invoice or DC number", { user: "fg.incharge", expected: "Sending FG to a customer without an invoice or DC number is refused." }, async () => {
+await step("ST5", "A sample needs its reference; a dispatch goes through Sales", { user: "fg.incharge", expected: "Store no longer offers Dispatch (it is done in Sales). Sending a sample without an invoice or DC number is refused." }, async () => {
   await b.goto("/store/stock");
   await pool("FG");
   await b.menu("lot D-114", "Move or send out");
-  const v = await b.js(`return [...$.field("Goes to").options].find((o) => o.value.includes("|dispatch|"))?.value`);
-  expect(v, "No dispatch choice");
+  expect(!(await b.js(`return [...$.field("Goes to").options].some((o) => o.value.includes("|dispatch|"))`)), "Store still offers Dispatch");
+  const v = await b.js(`return [...$.field("Goes to").options].find((o) => o.value.includes("|sample|"))?.value`);
+  expect(v, "No sample choice");
   await b.fill({ "Goes to": v, Kg: "1", Reason: "Plan ST5" });
   const r = refused(await b.submit());
   await b.closeForm();
@@ -543,7 +544,7 @@ await step("T1", "Send to another godown", { user: "fg.incharge", expected: "A c
   await b.goto("/store/stock");
   await pool("FG");
   await b.menu("lot D-114", "Send to another godown");
-  await b.fill({ To: "Demo Godown 2 / Bay A", Kg: "500", "Vehicle no.": "GJ-05-PL-0001", Reason: "Plan T1" });
+  await b.fill({ To: "Unit 2 / Bay A", Kg: "500", "Vehicle no.": "GJ-05-PL-0001", Reason: "Plan T1" });
   saved(await b.submit());
   transfer = await one(`SELECT id, challan_no, status FROM transfers ORDER BY id DESC LIMIT 1`);
   const transit = await one(`SELECT coalesce(sum(in_transit_kg), 0) AS k FROM in_transit_stock WHERE challan_no = $1`, [transfer.challan_no]);
@@ -572,7 +573,7 @@ await step("T3", "Receive with a shortfall", { user: "dispatch", expected: "498 
   await b.fill({ "Kg received": "498", Note: "Plan T3: one bag torn" });
   saved(await b.submit());
   const v = await one(`SELECT tl.variance_kg FROM transfer_lines tl WHERE tl.transfer_id = $1`, [transfer.id]);
-  expect(num(v.variance_kg) === 2 && (await qty("D-114", "FG", "Demo Godown 2", "Bay A")) === 498, `Variance ${v.variance_kg}`);
+  expect(num(v.variance_kg) === 2 && (await qty("D-114", "FG", "Unit 2", "Bay A")) === 498, `Variance ${v.variance_kg}`);
 });
 
 await step("T5", "The same challan cannot be received twice", { user: "dispatch", expected: "No Receive button any more." }, async () => {
@@ -726,7 +727,7 @@ await step("AU7", "Clear the round", { user: "management", expected: "Closed for
 const returnForm = async (values) => {
   await b.goto("/store/customer-returns");
   await b.click("Receive a return");
-  await b.fill({ Party: "Plan Polymers", Product: "FG-BLK", "Put in": "Demo Godown 3 / Bay C", "Reason for rejection": "Plan: shade off", ...values });
+  await b.fill({ Party: "Plan Polymers", Product: "FG-BLK", "Put in": "Unit 3 / Bay C", "Reason for rejection": "Plan: shade off", ...values });
   return b.submit();
 };
 await step("CR1", "A return keeps its lot number and cost", { user: "obr.incharge", expected: "25 kg of D-114 back: into Rejection under D-114, at that lot's cost." }, async () => {
@@ -810,7 +811,7 @@ await step("W3", "Issuing more than is there is refused", { user: "rm.incharge",
   await b.goto("/production");
   await b.menu(`lot ${lotW}`, "Issue material");
   await b.fill({ Material: "Phthalo Blue" });
-  await b.fill({ "Kg from lot P00001 at Demo Godown 1 / Bay C": "900" });
+  await b.fill({ "Kg from lot P00001 at Unit 1 / Bay C": "900" });
   const r = refused(await b.submit());
   await b.closeForm();
   return r;
@@ -819,11 +820,11 @@ await step("W3", "Issuing more than is there is refused", { user: "rm.incharge",
 await step("W4", "Issue from three lots", { user: "rm.incharge", expected: "600 + 350 + 50 kg; Total RM issued 1,000; the reservation is used." }, async () => {
   await b.menu(`lot ${lotW}`, "Issue material");
   await b.fill({ Material: "Titanium Dioxide" });
-  await b.fill({ "Kg from lot D-101 at Demo Godown 1 / Bay A": "600" });
+  await b.fill({ "Kg from lot D-101 at Unit 1 / Bay A": "600" });
   await b.fill({ Material: "LDPE Carrier Resin" });
-  await b.fill({ "Kg from lot D-105 at Demo Godown 2 / Bay A": "350" });
+  await b.fill({ "Kg from lot D-105 at Unit 2 / Bay A": "350" });
   await b.fill({ Material: "Phthalo Blue" });
-  await b.fill({ [`Kg from lot ${lotG} at Demo Godown 1 / Bay C`]: "50" });
+  await b.fill({ [`Kg from lot ${lotG} at Unit 1 / Bay C`]: "50" });
   saved(await b.submit());
   const w = await one(`SELECT rm_issued_kg FROM work_order_register WHERE id = $1`, [woId]);
   expect(num(w.rm_issued_kg) === 1000, `Issued ${w.rm_issued_kg}`);
@@ -836,11 +837,11 @@ const output = async (what, kgv, bay) => {
   saved(await b.submit());
 };
 await step("W6", "Record finished goods", { user: "fg.incharge", expected: "960 kg into FG; Completed till date 960." }, async () => {
-  await output("FG", "960", "Demo Godown 3 / Bay A");
+  await output("FG", "960", "Unit 3 / Bay A");
   expect((await qty(lotW, "FG")) === 960, "FG not 960");
 });
-await step("W7", "Record washing", { user: "wr.incharge", expected: "Washing given 20." }, () => output("WASHING", "20", "Demo Godown 3 / Bay B"));
-await step("W8", "Record scrap", { user: "obr.incharge", expected: "Scrap added 12." }, () => output("SCRAP", "12", "Demo Godown 3 / Bay C"));
+await step("W7", "Record washing", { user: "wr.incharge", expected: "Washing given 20." }, () => output("WASHING", "20", "Unit 3 / Bay B"));
+await step("W8", "Record scrap", { user: "obr.incharge", expected: "Scrap added 12." }, () => output("SCRAP", "12", "Unit 3 / Bay C"));
 
 await step("W9", "The sheet works out the difference", { user: "prod.head", expected: "1000 − 960 − 20 − 12 = 8 kg = 0.80%." }, async () => {
   await b.goto("/production");
@@ -882,7 +883,7 @@ await step("W5", "Return unused material", { user: "rm.incharge", expected: "10 
   const before = num((await one(`SELECT issued_kg FROM work_order_register WHERE lot_no = $1`, [issue.wo_lot])).issued_kg);
   await b.goto("/production");
   await clickInRowWith([issue.wo_lot, issue.item_name], "Return");
-  await b.fill({ "Kg coming back": "10", "Put in": "Demo Godown 1 / Bay A", Reason: "Plan W5: not used" });
+  await b.fill({ "Kg coming back": "10", "Put in": "Unit 1 / Bay A", Reason: "Plan W5: not used" });
   saved(await b.submit());
   const after = num((await one(`SELECT issued_kg FROM work_order_register WHERE lot_no = $1`, [issue.wo_lot])).issued_kg);
   expect(before - after === 10, `Issued went from ${before} to ${after}`);
@@ -1005,11 +1006,13 @@ await step("K7", "Value at cost", { user: "management", expected: "Home's value 
   return h.value;
 });
 
-await step("K8", "Home totals add up", { user: "management", expected: "All stock on Home equals the sum of the pools shown." }, async () => {
+await step("K8", "Home totals add up", { user: "management", expected: "Free stock on Home is the stock in the godowns less what work orders hold; with what is held and what is on the road, it equals the sum of the pools shown." }, async () => {
   const h = await homeFigures();
+  const d = await one(`SELECT (SELECT coalesce(sum(free_kg), 0) FROM item_stock) AS free, (SELECT coalesce(sum(reserved_kg), 0) FROM item_stock) AS held, (SELECT coalesce(sum(in_transit_kg), 0) FROM in_transit_stock) AS road`);
   const sum = h.pools.reduce((a, p) => a + num(p), 0);
-  expect(Math.abs(sum - num(h.all)) < 0.01, `Pools add to ${sum}, Home says ${h.all}`);
-  return `${h.all} = sum of ${h.pools.length} pools`;
+  expect(Math.abs(num(h.all) - Number(d.free)) < 0.01, `Home free stock ${h.all}, records ${d.free}`);
+  expect(Math.abs(sum - (Number(d.free) + Number(d.held) + Number(d.road))) < 0.01, `Pools add to ${sum}; free ${d.free} + held ${d.held} + on the road ${d.road}`);
+  return `${h.all} free + ${d.held} held + ${d.road} on the road = ${sum} in ${h.pools.length} pools`;
 });
 
 // =====================================================================================================
