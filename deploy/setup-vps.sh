@@ -2,12 +2,14 @@
 # One-time setup of the ERP on an Ubuntu VPS, as root:
 #   bash setup-vps.sh erp.example.com you@example.com
 # Safe to run again: it keeps the settings file, keys and database it already made.
-# Other sites on the server are left alone. If port 3000 is taken: PORT=3100 bash setup-vps.sh ...
+# Other sites on the server are left alone: a free port is picked, and if the server's own Node is older
+# than 24, the ERP gets its own copy in /opt/node24 and the server's Node stays as it is.
 set -Eeuo pipefail
 
 DOMAIN=${1:?Give the subdomain, for example erp.example.com}
 EMAIL=${2:?Give an email address for certificate expiry notices}
-PORT=${PORT:-3000}
+PORT=${PORT:-}
+NODE_HOME=/opt/node24
 REPO=${REPO:-git@github.com:aina360/ray-colors-ERP.git}
 APP=/opt/raycolors
 
@@ -21,26 +23,53 @@ command -v apt-get >/dev/null || stop "this script is for Ubuntu or Debian"
 cd /   # the raycolors user cannot read root's home folder
 
 say "Checking what is already on this server"
-if ! systemctl is-active --quiet raycolors && ss -ltn | grep -q ":$PORT "; then
-  stop "port $PORT is taken. Run again with another one: PORT=3100 bash $0 $DOMAIN $EMAIL"
+LISTENING=$(ss -ltn)
+if [[ -f $APP/.env ]]; then PORT=$(sed -n 's/^PORT=//p' "$APP/.env" | head -1); fi
+if [[ -z $PORT ]]; then
+  for p in 3000 3100 3101 3102 3103; do
+    if ! grep -q ":$p " <<<"$LISTENING"; then PORT=$p; break; fi
+  done
+  [[ -n $PORT ]] || stop "no free port found. Run again as: PORT=<free port> bash $0 $DOMAIN $EMAIL"
+elif ! systemctl is-active --quiet raycolors && grep -q ":$PORT " <<<"$LISTENING"; then
+  stop "port $PORT is taken. Change PORT in $APP/.env"
 fi
-if ss -ltnp | grep -E ':(80|443) ' | grep -qv nginx; then
+echo "The ERP will use port $PORT"
+if ss -ltnp | grep -E ':(80|443) ' | grep -v nginx >/dev/null; then
   stop "something other than Nginx serves ports 80/443 here (a hosting panel or Docker). See docs/deploy-vps.md"
 fi
-if command -v node >/dev/null && [[ $(node -p 'process.versions.node.split(".")[0]') -lt 24 ]]; then
-  stop "Node $(node -v) is installed and may be used by other sites. The ERP needs Node 24"
-fi
 
-say "Installing Node 24, PostgreSQL 18, Nginx, Certbot and Git"
-apt-get update -q
-apt-get install -yq curl ca-certificates git openssl sudo nginx certbot python3-certbot-nginx postgresql-common
-if ! command -v node >/dev/null; then
-  curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
-  apt-get install -yq nodejs
+say "Installing what is missing: PostgreSQL 18, Nginx, Certbot and Git"
+# Services already running for other sites are not upgraded or restarted.
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+PACKAGES=(curl ca-certificates git openssl sudo postgresql-common)
+command -v nginx >/dev/null || PACKAGES+=(nginx)
+if ! command -v certbot >/dev/null; then
+  PACKAGES+=(certbot python3-certbot-nginx)
+elif dpkg -s certbot >/dev/null 2>&1; then
+  PACKAGES+=(python3-certbot-nginx)
 fi
+apt-get update -q
+apt-get install -yq --no-upgrade "${PACKAGES[@]}"
 /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-apt-get install -yq postgresql-18
-corepack enable
+apt-get install -yq --no-upgrade postgresql-18
+
+say "Node 24"
+if command -v node >/dev/null && [[ $(node -p 'process.versions.node.split(".")[0]') -ge 24 ]]; then
+  NODE_BIN=$(command -v node)
+else
+  if [[ ! -x $NODE_HOME/bin/node ]]; then
+    DOWNLOAD=$(mktemp -d)
+    curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt -o "$DOWNLOAD/sums"
+    FILE=$(awk '$2 ~ /^node-v24\..*-linux-x64\.tar\.xz$/ { print $2 }' "$DOWNLOAD/sums")
+    curl -fsSL "https://nodejs.org/dist/latest-v24.x/$FILE" -o "$DOWNLOAD/$FILE"
+    (cd "$DOWNLOAD" && grep " $FILE\$" sums | sha256sum -c --quiet) || stop "the Node download does not match its checksum"
+    mkdir -p "$NODE_HOME"
+    tar -xJf "$DOWNLOAD/$FILE" -C "$NODE_HOME" --strip-components=1
+    rm -rf "$DOWNLOAD"
+  fi
+  NODE_BIN=$NODE_HOME/bin/node
+fi
+echo "Using Node $("$NODE_BIN" -v) from $NODE_BIN"
 PGPORT=$(pg_lsclusters -h | awk '$1 == 18 && $2 == "main" { print $3 }')
 [[ -n $PGPORT ]] || stop "no PostgreSQL 18 'main' cluster found (pg_lsclusters)"
 
@@ -115,7 +144,7 @@ Wants=postgresql.service
 [Service]
 User=raycolors
 WorkingDirectory=$APP/current
-ExecStart=$(command -v node) scripts/start.mjs
+ExecStart=$NODE_BIN scripts/start.mjs
 Restart=always
 RestartSec=5
 
@@ -192,4 +221,4 @@ else
 fi
 echo
 echo "Done. Without sample data, give Management the first sign-in:"
-echo "  cd $APP/current && sudo -u raycolors npm run db:sign-in -- <username> \"<Full name>\""
+echo "  cd $APP/current && sudo -u raycolors env PATH=$(dirname "$NODE_BIN"):\$PATH npm run db:sign-in -- <username> \"<Full name>\""

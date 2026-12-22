@@ -40,14 +40,15 @@ Then, on the server:
 bash /root/setup-vps.sh erp.<your domain> <your email>
 ```
 
-It installs Node 24, PostgreSQL 18, Nginx and the certificate tool, makes the database with random
+It installs what is missing (PostgreSQL 18, Nginx, the certificate tool), takes a free port, makes the database with random
 passwords, puts the ERP live with HTTPS, and stops to ask you two things:
 
 1. To add a **deploy key** on GitHub (repository → Settings → Deploy keys), with write access **off**.
 2. Whether to load **sample data**. For a trial say `y` and type a new password. For real use say `n`.
 
-It stops without changing sites if port 3000 is taken, if something other than Nginx serves ports 80/443,
-or if an older Node is installed.
+A server that already runs other sites is fine: their services are not upgraded or restarted, and if the
+server's Node is older than 24 the ERP gets its own copy in `/opt/node24`. The script stops only if
+something other than Nginx serves ports 80/443.
 
 ## 3. Switch on automatic deploys (once)
 
@@ -100,7 +101,7 @@ Watch it under **Actions**. It takes a few minutes. The site is away for a few s
 Without sample data, give Management the first sign-in (on the server). It prints a temporary password once:
 
 ```bash
-cd /opt/raycolors/current && sudo -u raycolors npm run db:sign-in -- <username> "<Full name>"
+cd /opt/raycolors/current && sudo -u raycolors env PATH=/opt/node24/bin:$PATH npm run db:sign-in -- <username> "<Full name>"
 ```
 
 To go from a trial to real use, which **erases the trial data**:

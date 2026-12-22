@@ -12,6 +12,9 @@ set -Eeuo pipefail
 APP=${APP:-/opt/raycolors}
 PG_DUMP=${PG_DUMP:-/usr/lib/postgresql/18/bin/pg_dump}
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
+# A server whose own Node is older has Node 24 here (see setup-vps.sh).
+NODE_HOME=${NODE_HOME:-/opt/node24}
+[[ -x $NODE_HOME/bin/node ]] && export PATH="$NODE_HOME/bin:$PATH"
 
 setting() { sed -n "s/^$1=//p" "$APP/.env" | head -1; }
 
