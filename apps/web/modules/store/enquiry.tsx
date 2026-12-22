@@ -1,7 +1,7 @@
 "use client";
 // Looking things up: one building bay by bay, one lot's whole history, and the reports.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { day, days, getList, isNegative, isZero, kg, rupees, time, type Row } from "../../shared/lib";
+import { addKg, day, days, getList, isNegative, isZero, kg, rupees, time, type Row } from "../../shared/lib";
 import type { ScreenProps } from "../../shared/module-page";
 import { Badge, Button, inputClass, Panel, Table } from "../../shared/ui";
 import { signed } from "./common";
@@ -14,26 +14,47 @@ export function Godowns({ data, go }: ScreenProps) {
   const rows = data.stock!.filter((s) => s.godown_id === godown);
   const bays = data.places!.filter((b) => b.godown_id === godown);
   const pool = (c: string) => data.pools!.find((p) => p.code === c)?.name;
+  const weight = (list: Row[]) => kg(addKg(list.map((s) => s.qty_kg)));
+  const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
   return (
     <>
-      <div role="group" aria-label="Godown" className="flex flex-wrap gap-2">
-        {godowns.map(([id, name]) => <Button key={id} aria-pressed={id === godown} tone={id === godown ? "main" : "plain"} onClick={() => setGodown(id)}>{name}</Button>)}
+      <div role="group" aria-label="Godown" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+        {godowns.map(([id, name]) => {
+          const on = id === godown;
+          return (
+            <button key={id} type="button" aria-pressed={on} onClick={() => setGodown(id)}
+              className={`rounded-xl border px-4 py-3 text-left transition-colors sm:min-w-44 ${on ? "border-brand bg-brand text-white shadow-sm" : "border-line bg-panel hover:border-edge"}`}>
+              <span className="block font-semibold">{name}</span>
+              <span className={`block text-xs tabular-nums ${on ? "text-white/80" : "text-soft"}`}>{weight(data.stock!.filter((s) => s.godown_id === id))} kg</span>
+            </button>
+          );
+        })}
       </div>
-      {bays.map((b) => (
-        <Panel key={b.id} title={b.name}>
-          <Table head={["Item", "Pool", { n: "Kg" }, { n: "Bags" }, { n: "Age" }]} empty="Empty.">
-            {rows.filter((s) => s.sub_location_id === b.id).map((s) => (
-              <tr key={s.location_id}>
-                <td><span className="font-medium">{s.item_name}</span><LotLink lot={s.lot_no} go={go} /></td>
-                <td>{pool(s.pool)}{s.non_moving_flag && <span className="ml-2"><Badge tone="warn">Non-moving</Badge></span>}</td>
-                <td className="num font-semibold">{kg(s.qty_kg)}</td>
-                <td className="num">{s.bag_count}{!isZero(s.loose_kg) && <span className="block text-xs text-soft">{kg(s.loose_kg)} loose</span>}</td>
-                <td className="num">{days(s.age_days)}</td>
-              </tr>
-            ))}
-          </Table>
-        </Panel>
-      ))}
+      {bays.map((b) => {
+        const own = rows.filter((s) => s.sub_location_id === b.id);
+        return (
+          <Panel key={b.id} title={b.name} action={own.length > 0 && (
+            <p className="text-soft tabular-nums">
+              {count(own.length, "lot")} · {count(own.reduce((n, s) => n + Number(s.bag_count), 0), "bag")} · <b className="text-base font-semibold text-ink">{weight(own)} kg</b>
+            </p>
+          )}>
+            {/* The same column widths in every bay, so the figures run straight down the page. */}
+            <div className="sm:[&_table]:table-fixed sm:[&_th:nth-child(1)]:w-[34%] sm:[&_th:nth-child(2)]:w-[27%]">
+              <Table head={["Item", "Pool", { n: "Kg" }, { n: "Bags" }, { n: "Age" }]} empty="Nothing in this bay.">
+                {own.map((s) => (
+                  <tr key={s.location_id}>
+                    <td><span className="font-semibold">{s.item_name}</span><LotLink lot={s.lot_no} go={go} /></td>
+                    <td><span className="inline-flex flex-wrap items-center gap-2">{pool(s.pool)}{s.non_moving_flag && <Badge tone="warn">Non-moving</Badge>}</span></td>
+                    <td className="num text-[0.9375rem] font-semibold">{kg(s.qty_kg)}</td>
+                    <td className="num">{s.bag_count}{!isZero(s.loose_kg) && <span className="block text-xs text-soft">+ {kg(s.loose_kg)} kg loose</span>}</td>
+                    <td className="num text-soft">{days(s.age_days)}</td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          </Panel>
+        );
+      })}
     </>
   );
 }

@@ -69,8 +69,8 @@ export function PageHead({ title, about, trail = [], action }: { title: string; 
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 pb-1 print:hidden">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {about && <p className="mt-0.5 max-w-[46rem] text-soft">{about}</p>}
+        <h1 className="text-[1.625rem] leading-tight font-bold tracking-[-0.022em]">{title}</h1>
+        {about && <p className="mt-1 max-w-[46rem] text-[0.9375rem] text-soft">{about}</p>}
       </div>
       <nav aria-label="You are here" className="flex items-center gap-1.5 pt-1.5 text-xs text-soft max-sm:hidden">
         {["Ray Colors", ...trail].map((t, i, all) => <span key={t} className="flex items-center gap-1.5">{i > 0 && <ChevronRight size={12} aria-hidden />}<span className={i === all.length - 1 ? "text-brand" : ""}>{t}</span></span>)}

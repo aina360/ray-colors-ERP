@@ -27,12 +27,25 @@
   --color-age-2: #9e78db;
   --color-age-3: #6c44bd;
   --color-age-4: #3b2380;
-  --font-sans: var(--font-plex), "Segoe UI", system-ui, "Noto Sans Gujarati", sans-serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, "Segoe UI", "Noto Sans Gujarati", sans-serif;
 }
 
 body {
   background: var(--color-page);
   color: var(--color-ink);
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}
+/* Headings a little tighter, sentences without a lonely last word, and figures of one width in every table. */
+h1, h2, h3 {
+  letter-spacing: -0.014em;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+table {
+  font-variant-numeric: tabular-nums;
 }
 .num {
   font-variant-numeric: tabular-nums;

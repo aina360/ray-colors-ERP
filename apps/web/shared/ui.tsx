@@ -105,13 +105,13 @@ export function Table({ head, empty, children }: { head: (string | { n: string }
   return (
     <div ref={ref} className="cards overflow-x-auto">
       <table className="w-full border-collapse [&_td]:border-t [&_td]:border-line [&_td]:px-3 [&_td]:py-2.5 [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td]:align-top [&_tbody_tr:hover]:bg-page/60 [&_tr:first-child_td]:border-t-0">
-        <thead className="border-b border-line bg-page/60 text-left text-xs text-soft">
+        <thead className="border-b border-line bg-page/70 text-left text-xs text-soft">
           <tr>
             {head.map((h, i) =>
               typeof h === "string" ? (
-                <th key={i} className="px-3 py-2 font-medium whitespace-nowrap">{h}</th>
+                <th key={i} className="px-3 py-2.5 font-semibold whitespace-nowrap">{h}</th>
               ) : (
-                <th key={i} className="num px-3 py-2 font-medium">{h.n}</th>
+                <th key={i} className="num px-3 py-2.5 font-semibold">{h.n}</th>
               ),
             )}
           </tr>

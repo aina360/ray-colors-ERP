@@ -104,7 +104,7 @@ export function GoodsInward({ data, open, go }: ScreenProps) {
 }
 
 export const LotLink = ({ lot, go }: { lot: string; go: ScreenProps["go"] }) => (
-  <button type="button" className="block text-left text-xs whitespace-nowrap text-soft underline underline-offset-2 hover:text-brand" onClick={() => go("Trace", lot)}>Lot {lot}</button>
+  <button type="button" className="mt-0.5 block text-left text-xs font-medium whitespace-nowrap text-brand underline-offset-2 hover:underline" onClick={() => go("Trace", lot)}>Lot {lot}</button>
 );
 
 const LAB_SAYS: Record<string, string> = { passed: "passed in the Lab", failed: "failed in the Lab", released: "accepted on deviation" };
