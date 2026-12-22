@@ -70,7 +70,10 @@ else
   NODE_BIN=$NODE_HOME/bin/node
 fi
 echo "Using Node $("$NODE_BIN" -v) from $NODE_BIN"
-PGPORT=$(pg_lsclusters -h | awk '$1 == 18 && $2 == "main" { print $3 }')
+pgport() { pg_lsclusters -h | awk '$1 == 18 && $2 == "main" { print $3 }'; }
+# Where another PostgreSQL version already has a database, installing 18 does not make one. It gets its own port.
+[[ -n $(pgport) ]] || pg_createcluster --encoding=UTF8 --locale=C.UTF-8 --start 18 main
+PGPORT=$(pgport)
 [[ -n $PGPORT ]] || stop "no PostgreSQL 18 'main' cluster found (pg_lsclusters)"
 
 say "The user the ERP runs as"
