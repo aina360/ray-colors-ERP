@@ -75,6 +75,7 @@ A new kind of document is a new row in `doc_types`, plus its routes in `pool_rou
 | Sales (built, first part) | free finished goods | reservations for each planned dispatch, and the `dispatch` movement when it is loaded (`load_dispatch`) |
 | Purchase | free and reserved stock, last landed rate | nothing directly; its orders are received through goods inward |
 | Costing | `work_order_usage` (net kg and cost per kg) | nothing |
+| HR & Payroll (built, first part) | nothing: only people and their positions | nothing. Its tables are private and read through functions that check who is asking |
 | Sales, next | `outward_balances` for material at a party | will take over `sample`; job work and returnables stay in Store (`outward`) |
 
 **Out and back.** Store owns the `outward` document: `send_outward`, `receive_outward` and `close_outward`.
@@ -98,6 +99,8 @@ module by copying the pattern there.
    know about it: on `goods_inward_lines` (raises the request), `qc_decisions` and `dispatch_lines` (refuse until passed).
    `lab_lot_status` says where a lot stands with Final QC. Readings are read only through `lab_tests_for_me()`, which hides
    them until the report is locked; a list that depends on who is asking has `personal: true`. Parts 2 to 7 are still to come.
+5. **HR & Payroll**: first part built (module code `hr`, docs/payroll-design.md): companies, employees, attendance,
+   advances, the salary run, approval, payment and payslips. Loans, leave, letters and gratuity are still to come.
 5. **Purchase** and **Costing**.
 
 Before any of it is used outside this computer it needs a server with HTTPS, its own passwords, and backups.

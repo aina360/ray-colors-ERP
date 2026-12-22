@@ -2,7 +2,7 @@
 // an href and its screens, and it appears in the side menu on its own.
 import {
   ArrowLeftRight, Boxes, ChartColumn, ClipboardCheck, ClipboardList, FileText, FlaskConical, History, IdCard, Layers, PackagePlus, PackageSearch,
-  DoorOpen, Droplets, Factory, ListOrdered, Scale, Settings, ShoppingCart, SlidersHorizontal, Timer, Truck, Undo2, Users, Warehouse, type LucideIcon,
+  DoorOpen, Droplets, Factory, HandCoins, IndianRupee, ListOrdered, Scale, Settings, ShoppingCart, SlidersHorizontal, Timer, Truck, Undo2, Users, Warehouse, type LucideIcon,
 } from "lucide-react";
 import { isOneOf, keeps, type Person } from "../shared/lib";
 
@@ -18,8 +18,10 @@ export type NavScreen = {
   waiting?: { key: string; who: (p: Person) => boolean };
   /** What can be entered here, for the New entry menu. */
   adds?: Entry[];
+  /** Leaves the page out of the menus of people it is not for. The database refuses them anyway. */
+  who?: (p: Person) => boolean;
 };
-export type Module = { code: string; name: string; about: string; icon: LucideIcon; href?: string; waiting?: string; screens?: NavScreen[] };
+export type Module = { code: string; name: string; about: string; icon: LucideIcon; href?: string; waiting?: string; screens?: NavScreen[]; who?: (p: Person) => boolean };
 
 export const slug = (name: string) => name.toLowerCase().replaceAll(" ", "-");
 const head = (p: Person) => p.is_head;
@@ -37,6 +39,11 @@ export const labDecides = (p: Person) => isOneOf(p, "LAB_INCHARGE", "TECH_HEAD",
 export const labDesk = (p: Person) => labDecides(p) || p.position_code === "KD_OFFICE";
 export const asksProductionQc = (p: Person) => isOneOf(p, "PRODUCTION", "PROD_HEAD", "LAB_INCHARGE", "TECH_HEAD", "QC_HEAD");
 export const asksPurchaseQc = (p: Person) => isOneOf(p, "PURCHASE", "RM_HEAD", "RM_INCHARGE", "LAB_INCHARGE", "TECH_HEAD", "QC_HEAD");
+
+/** Salaries: HR enters, Management approves, Accounts pays. Nobody else sees the module. */
+export const runsHr = (p: Person) => isOneOf(p, "HR");
+export const seesPay = (p: Person) => isOneOf(p, "HR", "ACCOUNTS");
+export const paysSalaries = (p: Person) => isOneOf(p, "ACCOUNTS");
 
 export const modules: Module[] = [
   {
@@ -114,6 +121,19 @@ export const modules: Module[] = [
         adds: [{ label: "Let a vehicle out", about: "Choose the invoiced vehicle, then Let out.", who: (p) => guards(p, false) }] },
       { name: "Parties", group: "", icon: Users, about: "Customers. Sales adds and changes these.",
         adds: [{ label: "New party", about: "A customer, with GSTIN and state.", who: sells, start: "party" }] },
+    ],
+  },
+  {
+    code: "hr", name: "HR & Payroll", icon: Users, href: "/hr", waiting: "hr/pay-waiting", who: seesPay, about: "Attendance, advances, salaries, approval and payment. Only Management, HR and Accounts see it.",
+    screens: [
+      { name: "Salaries", group: "Every month", icon: IndianRupee, about: "Each company’s salary for a month: with HR, waiting for Management, or approved for Accounts to pay.", waiting: { key: "mine", who: seesPay } },
+      { name: "Attendance", group: "Every month", icon: ClipboardCheck, about: "Enter the days or hours of the month. The salary is worked out as you save.", who: runsHr,
+        adds: [{ label: "Enter attendance", about: "Choose the company, the month and the group.", who: runsHr }] },
+      { name: "Advances", group: "Every month", icon: HandCoins, about: "Given around the 22nd. Each comes off that month’s salary by itself and cannot be changed.",
+        adds: [{ label: "Give an advance", about: "Up to 40% of a month’s pay, and no more than is earned.", who: runsHr, start: "advance" }] },
+      { name: "Employees", group: "Set up", icon: IdCard, about: "Who is on the payroll, what they earn and what is deducted. Only Management changes anyone’s pay.", who: runsHr,
+        adds: [{ label: "New employee", about: "Their company, group, pay, PF and ESI.", who: runsHr, start: "employee" }] },
+      { name: "Salary rules", group: "Set up", icon: SlidersHorizontal, about: "The companies and the PF, ESI and professional tax figures. Only Management changes these.", who: runsHr },
     ],
   },
   { code: "purchase", name: "Purchase", icon: PackagePlus, about: "Indents and supplier orders. Reads free and reserved stock from Store." },

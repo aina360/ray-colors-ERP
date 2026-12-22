@@ -18,7 +18,7 @@ finished goods through **Work orders**, is tested by the **Lab**, and goes out t
                  v
   +--------------------------------------------------------------+
   |  WEB APP: one menu, the same for everyone                    |
-  |  Home | Store | Work orders | Lab | Sales | Setup            |
+  |  Home | Store | Work orders | Lab | Sales | HR | Setup       |
   |  (planned, not built: Purchase, Costing)                     |
   +--------------------------------------------------------------+
                  |
@@ -145,7 +145,8 @@ waiting on Home. This is by design for now; hiding whole modules per department 
 | `dispatch` | Dispatch Incharge | FG | Loads vehicles, enters invoice no., changes unit, clears the gate at a unit with no guard |
 | `sales.head` | Sales Head | none | Parties, orders, plans, adjusts and closes orders, invoice no. |
 | `sales` | Sales | none | Parties, orders, plans, invoice no. |
-| `accounts` | Accounts | none | Enters the invoice no. |
+| `accounts` | Accounts | none | Enters the invoice no., marks salaries paid |
+| `hr.office` | HR | none | Employees, attendance, advances; submits salaries |
 | `security` | Security | none | Lets vehicles out at the gate |
 | `kd.office` | KD Office | none | The lab's tests, QC parameters and allocation. No technical decision |
 
@@ -154,6 +155,8 @@ Rules that cut across: an incharge enters stock only for the pools they keep; a 
 
 ## 9. What is not finished, said plainly
 
+- HR & Payroll has its first part only (`payroll-design.md`): no loans, leave requests, letters, gratuity, PF or ESI
+  files yet, and TDS is typed in.
 - Purchase and Costing are not built. Of the Lab, part 1 of 7 is built: no photos, correction trials, product standards,
   sample development, outside testing, calibration or KPIs yet (`lab-design.md`, section 6).
 - Sales has no prices on purpose (the invoice is made in Ray Colors' accounting software; only its number is

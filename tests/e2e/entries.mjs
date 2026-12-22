@@ -83,6 +83,9 @@ const ENTRIES = {
   "New washing category": { at: "/setup/washing-categories", form: true },
   "New job worker": { at: "/setup/job-workers", form: true },
   "New person": { at: "/setup/people", form: true },
+  "Enter attendance": { at: "/hr/attendance" },
+  "Give an advance": { at: "/hr/advances", form: true },
+  "New employee": { at: "/hr/employees", form: true },
 };
 const all = Object.keys(ENTRIES);
 const not = (...out) => all.filter((e) => !out.includes(e));
@@ -91,11 +94,12 @@ const managementOnly = ["Start an audit round", "New person"];
 const salesOnly = ["New sales order", "Plan a dispatch", "Enter an invoice number", "Let a vehicle out", "New party"];
 const labDesk = ["Set QC parameters", "New lab test"];
 const lab = ["Ask for Production QC", "Ask for Purchase QC", "Ask for Store QC", ...labDesk];
-const head = not(...managementOnly, ...salesOnly, ...lab, "Clear, hold or reject material");
+const payroll = ["Enter attendance", "Give an advance", "New employee"];
+const head = not(...managementOnly, ...salesOnly, ...lab, ...payroll, "Clear, hold or reject material");
 const selling = ["New sales order", "Plan a dispatch", "Enter an invoice number", "New party"];
 const MAY = {
-  management: all, "qc.head": not(...managementOnly, ...salesOnly),
-  "prod.head": [...head, "Ask for Production QC"], "rm.head": [...head, "Ask for Purchase QC"], "fg.head": head, "tech.head": not(...managementOnly, ...salesOnly),
+  management: all, "hr.office": payroll, "qc.head": not(...managementOnly, ...salesOnly, ...payroll),
+  "prod.head": [...head, "Ask for Production QC"], "rm.head": [...head, "Ask for Purchase QC"], "fg.head": head, "tech.head": not(...managementOnly, ...salesOnly, ...payroll),
   "lab.incharge": [...lab, "Clear, hold or reject material"], "lab.operator": [], production: ["Ask for Production QC"], purchase: ["Ask for Purchase QC"],
   "rm.incharge": [...keeper, "Receive goods", "Ask for Purchase QC"],
   "wr.incharge": [...keeper, "Record production and material back"],

@@ -24,7 +24,9 @@ INSERT INTO positions (position_code, position_name, is_head, is_management, poo
   ('LAB_INCHARGE', 'Lab Incharge',                    false, false, '{}', true),
   ('LAB_OPERATOR', 'Lab Operator',                    false, false, '{}', false),
   ('PRODUCTION',   'Production',                      false, false, '{}', false),
-  ('PURCHASE',     'Purchase',                        false, false, '{}', false)
+  ('PURCHASE',     'Purchase',                        false, false, '{}', false),
+  -- HR enters attendance and advances; Management approves; Accounts pays.
+  ('HR',           'HR',                              false, false, '{}', false)
 ON CONFLICT (position_code) DO NOTHING;
 
 INSERT INTO washing_categories (category_code, name) VALUES

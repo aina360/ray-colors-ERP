@@ -273,10 +273,13 @@ After all the testing above, sign in as `management`:
 
 ## Who can enter what
 
-`npm run test:entries` (about 3 minutes, three browsers at once) signs in as all 20 people. For each it opens **New entry**, checks the list is exactly what that person may enter (Management 26, a Lab Operator none), and opens every form. Management then saves one entry of every kind alone, and Sales is tested against the Excel columns. It resets the demo data first.
+`npm run test:entries` (about 3 minutes, three browsers at once) signs in as all 21 people. For each it opens **New entry**, checks the list is exactly what that person may enter (Management 29, a Lab Operator none), and opens every form. Management then saves one entry of every kind alone, and Sales is tested against the Excel columns. It resets the demo data first.
 
 `npm run test:lab` (about a minute and a half) follows the Lab on the screens: goods received, tested and cleared; a failed
 batch, its retest and the printed report; a correction; the queue; and the operator's screen on a phone.
+
+`npm run test:hr` (about a minute) follows a month's salary: employees added and pasted, an advance, attendance,
+submit, return, a correction with its reason, approval, payment, payslips, and someone who may not look.
 
 ## Running it automatically
 

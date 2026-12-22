@@ -13,7 +13,7 @@ import { signed } from "./store/common";
 
 type Task = { title: string; about: string; href: string; bad?: boolean };
 const s = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const lists = ["alerts", "valuation", "ageing", "item-stock", "transfers", "corrections", "qc-waiting", "audit-rounds", "audit-items", "opening-status", "opening-lines", "movements"].map((l) => `store/${l}`).concat("production/register", "sales/dispatches", "sales/sales-alerts", "sales/orders", "lab/lab-requests", "lab/my-tests");
+const lists = ["alerts", "valuation", "ageing", "item-stock", "transfers", "corrections", "qc-waiting", "audit-rounds", "audit-items", "opening-status", "opening-lines", "movements"].map((l) => `store/${l}`).concat("production/register", "sales/dispatches", "sales/sales-alerts", "sales/orders", "lab/lab-requests", "lab/my-tests", "hr/pay-waiting");
 
 function tasksFor(me: Person, data: Data): Task[] {
   const tasks: Task[] = [];
@@ -53,6 +53,12 @@ function tasksFor(me: Person, data: Data): Task[] {
     if (r.status === "failed" && !r.retested_by && (isOneOf(me, "LAB_INCHARGE", "TECH_HEAD") || me.position_code === (r.kind === "purchase" ? "PURCHASE" : r.kind === "production" ? "PRODUCTION" : "")))
       tasks.push({ title: `${r.request_no} failed`, about, href, bad: true });
   }
+
+  // Salaries: each one waits on one person at a time.
+  const pay = data["pay-waiting"]![0]!;
+  if (pay.returned) tasks.push({ title: `${s(pay.returned, "salary", "salaries")} returned to you`, about: "Management has asked for another look.", href: "/hr/salaries" });
+  if (pay.to_approve) tasks.push({ title: `Approve ${s(pay.to_approve, "salary", "salaries")}`, about: "HR has submitted them.", href: "/hr/salaries" });
+  if (pay.to_pay) tasks.push({ title: `Pay ${s(pay.to_pay, "salary", "salaries")}`, about: "Approved and not yet marked paid.", href: "/hr/salaries" });
 
   for (const c of data.corrections!) {
     const may = c.raised_by_id !== me.id && (c.status === "pending" ? me.is_head : c.status === "head_approved" && me.is_management);

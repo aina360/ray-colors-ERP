@@ -130,20 +130,23 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-type Hit = { name: string; where: string; href: string; icon: LucideIcon };
+type Hit = { name: string; where: string; href: string; icon: LucideIcon; who?: (p: Person) => boolean };
+/** The pages of a module that are for this person. */
+const screensOf = (m: (typeof built)[number], me: Person) => (m.who && !m.who(me) ? [] : m.screens!.filter((sc) => !sc.who || sc.who(me)));
 const screens: Hit[] = [
   { name: "Home", where: "", href: "/", icon: House },
-  ...built.flatMap((m) => m.screens!.map((sc) => ({ name: sc.name, where: [m.name, sc.group].filter(Boolean).join(" · "), href: `${m.href}/${slug(sc.name)}`, icon: sc.icon }))),
+  ...built.flatMap((m) => m.screens!.map((sc) => ({ name: sc.name, where: [m.name, sc.group].filter(Boolean).join(" · "), href: `${m.href}/${slug(sc.name)}`, icon: sc.icon, who: (p: Person) => screensOf(m, p).includes(sc) }))),
 ];
 const words = (t: string) => t.toLowerCase().split(/\s+/).filter(Boolean);
 
 /** Search for a screen by its name, or trace a lot or batch number. Its answers drop down under the box. Ctrl+K jumps to it. */
 function Finder({ className = "", shortcut }: { className?: string; shortcut?: boolean }) {
   const router = useRouter();
+  const { me } = useMe();
   const box = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const asked = words(q);
-  const hits = asked.length ? screens.filter((h) => asked.every((w) => `${h.name} ${h.where}`.toLowerCase().includes(w))).slice(0, 8) : [];
+  const hits = asked.length ? screens.filter((h) => (!h.who || h.who(me)) && asked.every((w) => `${h.name} ${h.where}`.toLowerCase().includes(w))).slice(0, 8) : [];
   const go = (href: string) => { setQ(""); router.push(href); };
   const trace = `/store/trace?record=${encodeURIComponent(q.trim())}`;
   const find = (e: FormEvent) => {
@@ -229,15 +232,17 @@ function Nav({ me, counts, path, onFinder }: { me: Person; counts: Record<string
           <Link href="/" aria-current={path === "/" ? "page" : undefined} className={row(path === "/")}>{tile(House, path === "/")}Home<ChevronRight size={16} aria-hidden className="ml-auto text-white/60" /></Link>
         )}
         {built.map((m) => {
-          const at = path.split("/")[2] ?? slug(m.screens![0]!.name);
+          const own = screensOf(m, me);
+          if (!own.length) return null;
+          const at = path.split("/")[2] ?? slug(own[0]!.name);
           const inside = m === current;
           const waits = waitsIn(me, counts, m);
           const all = !asked.length || matches(m.name);
-          const pages = m.screens!.filter((sc) => all || matches(sc.name));
+          const pages = own.filter((sc) => all || matches(sc.name));
           if (!pages.length) return null;
           // One page: nothing to fold open.
-          if (m.screens!.length === 1) {
-            const sc = m.screens![0]!;
+          if (own.length === 1) {
+            const sc = own[0]!;
             return (
               <Link key={m.code} href={`${m.href}/${slug(sc.name)}`} aria-current={inside ? "page" : undefined} className={`${row(inside)} mt-1`}>
                 {tile(m.icon, inside)}{m.name}{badge(waits)}<ChevronRight size={16} aria-hidden className={`${waits ? "ml-2" : "ml-auto"} text-white/60`} />
@@ -273,7 +278,7 @@ function Nav({ me, counts, path, onFinder }: { me: Person; counts: Record<string
             </div>
           );
         })}
-        {asked.length > 0 && !built.some((m) => matches(m.name) || m.screens!.some((sc) => matches(sc.name))) && !matches("home") && <p className="px-3 pt-3 text-white/60">No module or page has that name.</p>}
+        {asked.length > 0 && !built.some((m) => screensOf(m, me).length && (matches(m.name) || screensOf(m, me).some((sc) => matches(sc.name)))) && !matches("home") && <p className="px-3 pt-3 text-white/60">No module or page has that name.</p>}
       </nav>
     </div>
   );

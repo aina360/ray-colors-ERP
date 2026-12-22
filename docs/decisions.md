@@ -144,3 +144,16 @@ The whole design is in lab-design.md. **Confirm each.**
 | Who sees readings before the report is locked? | Lab Incharge, Technical Head, QC Head, Management and KD Office. The operator sees their own. Everyone else after the lock |
 | Which reports are printed? | Final QC and Purchase QC that passed or were released. Never a failed one |
 | Who corrects a locked reading or releases on deviation? | Lab Incharge and Technical Head (and Management). Not KD Office, not the QC Head |
+
+## H. HR & Payroll, first part (from the HRMP conversation)
+
+The whole design is in payroll-design.md. **Confirm each.**
+
+| Question | Our answer for now |
+|---|---|
+| A separate Apps Script sheet app, or part of the ERP? | Part of the ERP, with its own sign-in for HR. Salaries are hidden from everyone but Management, HR and Accounts |
+| Show minimum wage and lower the days to match? | **Not built.** Pay is on actual attendance. Management alone is told who is below the minimum wage |
+| Who pays? | The Accounts sign-in marks each person paid. It sees a salary only after approval |
+| What are PF and ESI worked out on? | Each person's Basic + DA, never less than half of their pay |
+| Who changes pay? | Management only. HR can set it when adding a new person |
+| May Management approve what they entered themselves? | Yes |

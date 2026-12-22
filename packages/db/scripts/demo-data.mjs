@@ -18,14 +18,16 @@ export async function loadDemoData(url, demoPassword) {
     ["FG_HEAD", "Demo FG Head"], ["PROD_HEAD", "Demo Production Head"], ["QC_HEAD", "Demo QC Head"],
     ["TECH_HEAD", "Demo Technical Head"], ["MANAGEMENT", "Demo Management"],
     ["SALES_HEAD", "Demo Sales Head"], ["SALES", "Demo Sales"], ["ACCOUNTS", "Demo Accounts"], ["KD_OFFICE", "Demo KD Office"], ["SECURITY", "Demo Security"],
-    ["LAB_INCHARGE", "Demo Lab Incharge"], ["LAB_OPERATOR", "Demo Lab Operator"], ["PRODUCTION", "Demo Production"], ["PURCHASE", "Demo Purchase"],
+    ["LAB_INCHARGE", "Demo Lab Incharge"], ["LAB_OPERATOR", "Demo Lab Operator"], ["PRODUCTION", "Demo Production"], ["PURCHASE", "Demo Purchase"], ["HR", "Demo HR"],
   ]) {
     users[code] = await insert("INSERT INTO app_users (name, position_id) SELECT $1, id FROM positions WHERE position_code = $2", name, code);
   }
+  // A username has at least three letters, so HR signs in as hr.office.
+  const usernameOf = (code) => (code === "HR" ? "hr.office" : code.toLowerCase().replace("_", "."));
   // Everyone gets the same trial password, so it is easy to try each position.
   const hash = await hashPassword(demoPassword);
   for (const [code, id] of Object.entries(users)) {
-    await db.query("SELECT give_sign_in($1, $2, $3)", [id, code.toLowerCase().replace("_", "."), hash]);
+    await db.query("SELECT give_sign_in($1, $2, $3)", [id, usernameOf(code), hash]);
   }
   await db.query("UPDATE sign_in_accounts SET is_temporary = false");
 
@@ -238,8 +240,37 @@ export async function loadDemoData(url, demoPassword) {
   const sample = await ask("PURCHASE", "purchase", "pre_shipment", { item: items["RM-PGRN"], supplier: "Demo Pigments Ltd", reference: "PO-DEMO-3, batch PG-118" });
   await as("LAB_INCHARGE", async () => { for (const t of await testsOf(sample)) await db.query("SELECT allocate_lab_test($1, $2)", [t.id, users.LAB_OPERATOR]); });
 
+  // --- salaries: made-up people. Last month's SF salary is approved and unpaid, the VS one waits for approval.
+  const rc = await val("SELECT id FROM pay_companies WHERE code = 'RC'");
+  const lastMonth = await val("SELECT to_char(date_trunc('month', current_date) - interval '1 month', 'YYYY-MM-DD')");
+  const thisMonth = await val("SELECT to_char(date_trunc('month', current_date), 'YYYY-MM-DD')");
+  const hire = (code, name, kind, department, designation, rate, basic, esi) => as("HR", () => val(
+    "SELECT save_pay_employee(NULL, $1, $2, $3, $4, $5, $6, DATE '2024-04-01', NULL, $7, $8, true, $9, NULL, NULL, $10, 'ICIC0000001', NULL)",
+    code, rc, name, kind, department, designation, rate, basic, esi, `0000${code.slice(-3)}12345`));
+  const sf = [
+    await hire("RC101", "Demo Asha Patel", "SF", "Accounts", "Executive", 21500, 14208, true),
+    await hire("RC102", "Demo Bharat Shah", "SF", "Production", "Supervisor", 32000, 18000, false),
+    await hire("RC103", "Demo Chirag Rana", "SF", "Store", "Assistant", 18000, null, true),
+    await hire("RC104", "Demo Deepa Joshi", "SF", "Lab", "Chemist", 26000, 15000, false),
+  ];
+  const vs = [
+    await hire("RC201", "Demo Ganesh Vasava", "VS", "Production", "Helper", 546, null, true),
+    await hire("RC202", "Demo Hitesh Parmar", "VS", "Washing", "Worker", 520, null, true),
+  ];
+  const attend = (kind, rows) => as("HR", () => val("SELECT save_pay_attendance($1, $2, $3, $4, NULL)", rc, lastMonth, kind, JSON.stringify(rows)));
+  const sfRun = await attend("SF", [
+    { employee_id: sf[0], present: 26 },
+    { employee_id: sf[1], present: 24, paid_leave: 2, tds: 900 },
+    { employee_id: sf[2], present: 22, unpaid_leave: 2, absent: 1, short_leaves: 3 },
+    { employee_id: sf[3], present: 25, paid_leave: 1, adjustment: 750, remark: "Sunday stock count" },
+  ]);
+  const vsRun = await attend("VS", [{ employee_id: vs[0], hours: 212 }, { employee_id: vs[1], hours: 196, loan_emi: 500 }]);
+  for (const run of [sfRun, vsRun]) await as("HR", () => db.query("SELECT submit_pay_run($1)", [run]));
+  await as("MANAGEMENT", () => db.query("SELECT approve_pay_run($1)", [sfRun]));
+  await as("HR", () => db.query("SELECT save_pay_advance($1, $2, 1, 500)", [sf[2], thisMonth]));
+
   const bad = await val("SELECT count(*)::int FROM stock_mismatches");
   await db.end();
   if (bad) throw new Error(`${bad} balances do not match their movements`);
-  return `Sample data loaded (work orders ${white} and ${black}). Sign in as ${Object.keys(users).map((c) => c.toLowerCase().replace("_", ".")).join(", ")}`;
+  return `Sample data loaded (work orders ${white} and ${black}). Sign in as ${Object.keys(users).map(usernameOf).join(", ")}`;
 }

@@ -21,6 +21,7 @@
     "test:e2e": "node tests/e2e/day-at-ray.mjs",
     "test:plan": "node tests/e2e/test-plan.mjs",
     "test:entries": "node tests/e2e/entries.mjs",
-    "test:lab": "node tests/e2e/lab.mjs"
+    "test:lab": "node tests/e2e/lab.mjs",
+    "test:hr": "node tests/e2e/hr.mjs"
   }
 }
