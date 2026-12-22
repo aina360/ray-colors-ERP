@@ -488,7 +488,7 @@ await step("The gap is explained with a correction", { user: "tech.head", expect
   // The sample is random. A spot that already has a correction waiting is rightly refused, so pick another.
   const busy = (await all(`SELECT s.lot_id || '|' || s.sub_location_id AS at FROM corrections c JOIN stock_locations s ON s.id = c.location_id
                             WHERE c.status IN ('pending', 'head_approved')`)).map((r) => r.at);
-  const options = await b.js(`return [...$.field("Lot and place").options].filter((o) => o.value).map((o) => ({ value: o.value, text: o.text }))`);
+  const options = await b.js(`return (await $.options("Lot and place")).filter((o) => o.value)`);
   const kgOf = (o) => Number(o.text.split(": ").pop().replace(/[^\d.]/g, ""));
   const pick = options.find((o) => !busy.includes(o.value) && kgOf(o) >= 30);
   expect(pick, `No lot of this item can take a 30 kg correction: ${options.map((o) => o.text).join("; ")}`);

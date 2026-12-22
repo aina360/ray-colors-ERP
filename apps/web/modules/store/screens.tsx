@@ -4,6 +4,7 @@ import { useState } from "react";
 import { day, days, isNegative, isZero, keeps, kg, rupees, time, type Row } from "../../shared/lib";
 import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
+import { Select } from "../../shared/pickers";
 import { Badge, Button, Modal, More, Panel, Table, useFind, type Values } from "../../shared/ui";
 import { bayOptions, packing, picked, PickTable, reason, spot } from "./common";
 import { LotLink } from "./entry";
@@ -136,10 +137,9 @@ export function Stock({ data, open, go, record }: ScreenProps) {
         title="Where it is" note={mine ? "One row for each place a lot sits. Non-moving first, then oldest." : `One row for each place a lot sits. Your position does not keep ${poolName}, so you can look but not enter.`}
         action={<>
           {find}
-          <select aria-label="Godown" className="rounded-lg border border-line bg-panel px-3 py-2 max-sm:text-base" value={godown} onChange={(e) => setGodown(e.target.value)}>
-            <option value="">All godowns</option>
-            {godowns.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
+          <div className="w-44 max-sm:w-full">
+            <Select label="Godown" value={godown} onChange={setGodown} options={[{ value: "", label: "All godowns" }, ...godowns.map(([value, label]) => ({ value, label }))]} />
+          </div>
         </>}
       >
         <Table head={["Item and lot", "Place", { n: "Kg" }, { n: "Bags" }, { n: "Age" }, { n: "Cost per kg" }, ""]} empty={rows.length ? "Nothing matches." : "Nothing here."}>

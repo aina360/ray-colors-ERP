@@ -2,6 +2,7 @@
 import { MoreHorizontal, Plus, Search, X, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from "react";
 import { act, ApiError, type Row } from "./lib";
+import { DateField, inputClass, Select } from "./pickers";
 
 type Tone = "plain" | "main" | "danger";
 const tones: Record<Tone, string> = {
@@ -172,12 +173,12 @@ export type FormSpec = {
 };
 export type Values = Record<string, string>;
 
-// 16px on a phone: below that, iPhones zoom the page when a field is touched.
-export const inputClass = "w-full rounded-lg border border-edge bg-panel px-3 py-2 text-base focus-visible:outline-offset-0 sm:text-sm";
+export { inputClass };
 const box = inputClass;
 const blank = (fields: Field[]): Values => Object.fromEntries(fields.map((f) => [f.name, f.initial ?? (f.type === "select" ? (f.options?.[0]?.value ?? "") : "")]));
 
 function FieldInput({ f, value, set }: { f: Field; value: string; set: (value: string) => void }) {
+  const id = useId();
   const caption = (
     <span className="font-medium">
       {f.label}
@@ -202,23 +203,29 @@ function FieldInput({ f, value, set }: { f: Field; value: string; set: (value: s
       </fieldset>
     );
   }
+  // A dropdown and a date have buttons of their own, so their caption is a label beside them, not around them.
+  if (f.type === "select" || f.type === "date") {
+    return (
+      <div data-field className="grid min-w-0 content-start gap-1">
+        <label id={`${id}-caption`} htmlFor={id}>{caption}</label>
+        {f.type === "select"
+          ? <Select id={id} labelledBy={`${id}-caption`} required value={value} options={f.options ?? []} onChange={set} />
+          : <DateField id={id} required={!f.optional} value={value} onChange={set} />}
+        {hint}
+      </div>
+    );
+  }
   return (
     <label className="grid content-start gap-1">
       {caption}
-      {f.type === "select" ? (
-        <select className={box} required value={value} onChange={(e) => set(e.target.value)}>
-          {f.options?.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-      ) : f.type === "note" ? (
+      {f.type === "note" ? (
         <textarea className={box} rows={2} required={!f.optional} value={value} onChange={(e) => set(e.target.value)} />
       ) : f.type === "paste" ? (
         <textarea className={`${box} font-mono text-xs whitespace-pre`} rows={10} required value={value} onChange={(e) => set(e.target.value)} />
       ) : (
         <input
           className={box}
-          type={f.type === "date" ? "date" : "text"}
+          type="text"
           inputMode={f.type === "kg" ? "decimal" : f.type === "bags" ? "numeric" : undefined}
           autoComplete="off"
           required={!f.optional}

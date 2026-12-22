@@ -4,6 +4,7 @@ import { Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Row } from "../../shared/lib";
 import { LoadState, useLists, type ScreenProps } from "../../shared/module-page";
+import { Select } from "../../shared/pickers";
 import { Button, inputClass, Panel, Table } from "../../shared/ui";
 import { GROUP, has, monthOf, months, plain, rs } from "./common";
 
@@ -25,9 +26,9 @@ export function Attendance(props: ScreenProps) {
   const [month, setMonth] = useState(fromMonth || months()[0]!);
   const [group, setGroup] = useState(fromGroup || "SF");
   const choose = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => (
-    <label className="grid gap-1"><span className="text-xs font-medium text-soft">{label}</span>
-      <select className={inputClass} value={value} onChange={(e) => set(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-    </label>
+    <div className="grid w-full gap-1 sm:w-52"><span className="text-xs font-medium text-soft">{label}</span>
+      <Select label={label} value={value} options={options.map(([v, l]) => ({ value: v, label: l }))} onChange={set} />
+    </div>
   );
   return (
     <>

@@ -136,7 +136,7 @@ const menu = (people) => async (b, as, step) => {
             await wait(arg.at + " to open", () => location.pathname === arg.at && !location.search && document.querySelector("main h1") && !document.querySelector("main .animate-pulse"));
             if (arg.form) {
               const form = await wait("its form", () => $.dialog()?.querySelector("form"));
-              const empty = [...form.querySelectorAll("select")].filter((s) => s.required && ![...s.options].some((o) => o.value)).map((s) => $.words(s.closest("label")));
+              const empty = [...form.querySelectorAll('[data-select][data-choices="0"]')].map((s) => $.words(s.closest("[data-field]")));
               if (empty.length) throw new Error("nothing to choose in " + empty.join(", "));
               $.button("Cancel", $.dialog()).click();
             }

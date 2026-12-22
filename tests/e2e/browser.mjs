@@ -51,23 +51,47 @@ window.__e2e = {
   },
   field(label, root) {
     root = root ?? this.dialog() ?? document;
-    const byAria = [...root.querySelectorAll("input, select, textarea")].find((e) => e.ariaLabel && e.ariaLabel.startsWith(label));
+    const all = "input, textarea, [data-select]";
+    const byAria = [...root.querySelectorAll(all)].find((e) => e.ariaLabel && e.ariaLabel.startsWith(label));
     if (byAria) return byAria;
-    const l = [...root.querySelectorAll("label, fieldset")].find((x) => {
-      const cap = x.querySelector(":scope > span, :scope > legend");
+    const l = [...root.querySelectorAll("label, fieldset, [data-field]")].find((x) => {
+      const cap = x.querySelector(":scope > span, :scope > legend, :scope > label");
       return cap && this.words(cap).startsWith(label);
     });
-    return l?.querySelector("input, select, textarea");
+    return l?.querySelector(all);
   },
-  put(e, v) {
-    if (e.tagName === "SELECT") {
-      const o = [...e.options].find((o) => o.value === v) ?? [...e.options].find((o) => o.text === v) ?? [...e.options].find((o) => o.text.includes(v));
-      if (!o) throw new Error("No choice '" + v + "' in " + [...e.options].map((o) => o.text).join(" / "));
-      v = o.value;
+  /** Opens one of the app's dropdowns and gives its choices. It is left open. */
+  async open(e) {
+    const list = document.getElementById(e.getAttribute("popovertarget"));
+    if (!list.matches(":popover-open")) e.click();
+    for (let i = 0; i < 100 && !list.querySelector("[role=listbox]"); i++) await this.sleep(20);
+    return [...list.querySelectorAll("[role=option]")];
+  },
+  close(e) {
+    document.getElementById(e.getAttribute("popovertarget")).hidePopover();
+  },
+  /** The choices of a dropdown in the open form, named by its label. */
+  async options(label, root) {
+    const e = this.field(label, root);
+    const found = (await this.open(e)).map((o) => ({ value: o.dataset.value, text: this.words(o) }));
+    this.close(e);
+    return found;
+  },
+  async put(e, v) {
+    if (e.matches("[data-select]")) {
+      const all = await this.open(e);
+      const o = all.find((o) => o.dataset.value === v) ?? all.find((o) => this.words(o) === v) ?? all.find((o) => this.words(o).includes(v));
+      if (!o) {
+        this.close(e);
+        throw new Error("No choice '" + v + "' in " + all.map((o) => this.words(o)).join(" / "));
+      }
+      o.click();
+      await this.sleep(30);
+      return;
     }
-    const proto = e.tagName === "SELECT" ? HTMLSelectElement : e.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement;
+    const proto = e.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement;
     Object.getOwnPropertyDescriptor(proto.prototype, "value").set.call(e, v);
-    e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+    e.dispatchEvent(new Event("input", { bubbles: true }));
   },
   async flash(e, ms) {
     if (!ms) return;
@@ -175,7 +199,7 @@ export async function openBrowser({ base, show = false, slow = 0, width = 1440, 
 
     async signIn(username, password) {
       await b.goto("/sign-in");
-      await js(`$.put(document.querySelector("#username"), arg[0]); $.put(document.querySelector("#password"), arg[1]);`, [username, password]);
+      await js(`await $.put(document.querySelector("#username"), arg[0]); await $.put(document.querySelector("#password"), arg[1]);`, [username, password]);
       await pause();
       await js(`document.querySelector("form button[type=submit]").click()`);
       await until(`return location.pathname !== "/sign-in" || !!document.querySelector("[role=alert]")`, "sign-in to answer", 20000);
@@ -230,7 +254,7 @@ export async function openBrowser({ base, show = false, slow = 0, width = 1440, 
           const e = $.field(arg[0], root);
           if (!e) throw new Error("No field '" + arg[0] + "' in the form");
           await $.flash(e, arg[3]);
-          $.put(e, arg[1]);`, [label, String(value), line, slow ? Math.min(slow / 2, 300) : 0]);
+          await $.put(e, arg[1]);`, [label, String(value), line, slow ? Math.min(slow / 2, 300) : 0]);
       }
       await pause();
     },

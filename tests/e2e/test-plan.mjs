@@ -368,7 +368,7 @@ await step("R10", "Management can change positions", { user: "management", expec
 await step("R11", "The Washing incharge cannot record finished goods", { user: "wr.incharge", expected: "Production and material back offers only Washing and Reusable, never FG." }, async () => {
   await b.goto("/production");
   await b.menu(`lot ${openWo.lot_no}`, "Production and material back");
-  const opts = await b.js(`return [...$.field("What", [...$.dialog().querySelectorAll("fieldset")][0]).options].map((o) => o.text).filter(Boolean)`);
+  const opts = await b.js(`return (await $.options("What", [...$.dialog().querySelectorAll("fieldset")][0])).map((o) => o.text).filter(Boolean)`);
   await b.closeForm();
   expect(!opts.some((o) => /^FG/.test(o)), `Offered ${opts.join(", ")}`);
   return `Offered: ${opts.join(", ")}`;
@@ -525,8 +525,8 @@ await step("ST5", "A sample needs its reference; a dispatch goes through Sales",
   await b.goto("/store/stock");
   await pool("FG");
   await b.menu("lot D-114", "Move or send out");
-  expect(!(await b.js(`return [...$.field("Goes to").options].some((o) => o.value.includes("|dispatch|"))`)), "Store still offers Dispatch");
-  const v = await b.js(`return [...$.field("Goes to").options].find((o) => o.value.includes("|sample|"))?.value`);
+  expect(!(await b.js(`return (await $.options("Goes to")).some((o) => o.value.includes("|dispatch|"))`)), "Store still offers Dispatch");
+  const v = await b.js(`return (await $.options("Goes to")).find((o) => o.value.includes("|sample|"))?.value`);
   expect(v, "No sample choice");
   await b.fill({ "Goes to": v, Kg: "1", Reason: "Plan ST5" });
   const r = refused(await b.submit());
@@ -694,7 +694,7 @@ await step("C5", "An audit correction needs a head, then Management", { user: "t
   await b.js(`$.button("Explain", auditRow(arg)).click()`.replace("auditRow", AUDIT_ROW), [short.godown_name, short.item_name, short.pool]);
   await b.sleep(400);
   const busy = (await all(`SELECT s.lot_id || '|' || s.sub_location_id AS at FROM corrections c JOIN stock_locations s ON s.id = c.location_id WHERE c.status IN ('pending', 'head_approved')`)).map((r) => r.at);
-  const options = await b.js(`return [...$.field("Lot and place").options].filter((o) => o.value).map((o) => ({ value: o.value, text: o.text }))`);
+  const options = await b.js(`return (await $.options("Lot and place")).filter((o) => o.value)`);
   const kgOf = (o) => Number(o.text.split(": ").pop().replace(/[^\d.]/g, ""));
   const pick = options.find((o) => !busy.includes(o.value) && kgOf(o) >= 30);
   expect(pick, "No lot can take the correction");
