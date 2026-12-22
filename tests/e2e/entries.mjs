@@ -76,7 +76,7 @@ const ENTRIES = {
   "Ask for Production QC": { at: "/lab/requests", form: true },
   "Ask for Purchase QC": { at: "/lab/requests", form: true },
   "Ask for Store QC": { at: "/lab/requests", form: true },
-  "Set QC parameters": { at: "/lab/qc-parameters?record=FG-GRN", button: "Add a test" },
+  "Set QC parameters": { at: "/lab/qc-parameters", button: "Parameters of Green Masterbatch G-20" },
   "New lab test": { at: "/lab/tests", form: true },
   "New item": { at: "/setup/items", form: true },
   "New godown": { at: "/setup/godowns", form: true },
