@@ -8,6 +8,7 @@ import { Badge, Button, Panel, Table, useFind, type FormSpec } from "../../share
 import { partyForm } from "../sales/parties";
 import { Back, customers, dealStage, extras, Facts, History, isOurs, Kept, Mail, Next, Phone, useBusiness, useSome, Whose } from "./common";
 import { dealForm } from "./deals";
+import { DocumentsOf } from "./documents";
 import { QuotesOf } from "./quotes";
 
 export function Accounts(props: ScreenProps) {
@@ -68,6 +69,7 @@ function Account({ p, props }: { p: Row; props: ScreenProps }) {
         </Table>
       </Panel>
       <QuotesOf rows={data.quotes!.filter((q) => q.party_id === p.id)} start={{ party: p }} props={props} />
+      <DocumentsOf on={{ kind: "party", id: p.id, name: p.name }} rows={data.documents!.filter((d) => d.account_id === p.id)} props={props} />
       <History on={{ kind: "party", id: p.id, name: p.name }} props={props} people={data["crm-people"]!} readOnly={!isOurs(p)} />
     </>
   );

@@ -8,7 +8,9 @@ import { ModulePage, useStart, type Screen, type ScreenProps } from "../../share
 import { useMe } from "../../shared/shell";
 import { Badge, Button, More, Panel, Table, useFind, type Field } from "../../shared/ui";
 import { Accounts, Contacts } from "../crm/accounts";
+import { Campaigns } from "../crm/campaigns";
 import { Deals } from "../crm/deals";
+import { Documents } from "../crm/documents";
 import { Leads } from "../crm/leads";
 import { guards, invoices, sells } from "../registry";
 import { picked, PickTable } from "../store/common";
@@ -284,10 +286,12 @@ const screens: Screen[] = [
   { name: "Dispatches", Component: Dispatches, lists: s("dispatches", "dispatch-lines", "fg-stock", "units", "sales-alerts") },
   { name: "Gate", Component: Gate, lists: s("dispatches", "fg-stock") },
   { name: "Parties", Component: Parties, lists: s("all-parties") },
-  { name: "Leads", Component: Leads, lists: c("leads", "customers", "crm-people") },
+  { name: "Leads", Component: Leads, lists: c("leads", "customers", "campaigns", "documents", "crm-people") },
   { name: "Contacts", Component: Contacts, lists: c("contacts", "customers", "crm-people") },
-  { name: "Accounts", Component: Accounts, lists: [...c("customers", "contacts", "deals", "quotes", "crm-people"), ...s("products", "all-parties")] },
-  { name: "Deals", Component: Deals, lists: [...c("deals", "customers", "contacts", "quotes", "crm-people"), ...s("products")] },
+  { name: "Accounts", Component: Accounts, lists: [...c("customers", "contacts", "deals", "quotes", "documents", "crm-people"), ...s("products", "all-parties")] },
+  { name: "Deals", Component: Deals, lists: [...c("deals", "customers", "contacts", "quotes", "documents", "crm-people"), ...s("products")] },
+  { name: "Campaigns", Component: Campaigns, lists: c("campaigns", "leads", "documents", "crm-people") },
+  { name: "Documents", Component: Documents, lists: c("documents", "campaigns", "customers", "leads") },
 ];
 
 export function SalesModule() {

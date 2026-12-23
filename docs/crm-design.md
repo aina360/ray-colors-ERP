@@ -13,6 +13,8 @@ The database refuses the rest, whatever they open. In the database and the API t
 | Sales Process: Quotes | Prices given to a customer: products, kg, rate, discount and GST. Draft → Sent → Negotiation → Won or Lost. A draft is changed; a sent quote is kept and **revised** under the same number |
 | Sales: Accounts | One customer with their people, deals, quotes and full history |
 | Sales: Contacts | The people at each account |
+| Sales: Campaigns | Exhibitions, mailings and other efforts: dates, budget, what was spent, the leads each brought and the cost per lead. A lead belongs to the campaign its form names, so an exhibition that Zoho's leads came from has its leads as soon as it is added |
+| Sales: Documents | Files, on their own or about an account, lead, deal or campaign, and also shown on that record. PDF, pictures, Office files, CSV, text and ZIP, up to 20 MB each |
 | Activities: Tasks | What was promised and by when, open and done. The number in the menu is your own, due today or late |
 | Activities: Meetings, Calls | Every one of them, across everyone. Notes are in the history of the record they are about |
 | Masters: Products | The finished goods of Setup, Items |
@@ -23,6 +25,8 @@ The database refuses the rest, whatever they open. In the database and the API t
 - **Accounts are the parties of Sales** and products are the items of Setup. Nothing is kept twice.
 - A call that was answered marks a new lead Contacted. A call or note can set the next follow-up in the same form.
 - What was said to a lead stays on its customer's history after it is won.
+- Documents are kept inside the database, so its nightly copy holds them too. Whoever added one, the Sales Head or Management can change
+  or remove it. Removing hides it. A PDF or a picture opens in the browser; any other file is only downloaded.
 - Calls are typed in. Zoho logged them from the phone by itself; the ERP does not do that yet.
 
 ## What came from Zoho, and where it went
@@ -55,8 +59,9 @@ and can read those records but not change them. Store, Sales orders, Parties and
 - The Ray Colors team in Zoho become people with the positions Sales Head and Sales, **without a sign-in**. Give them one
   on Setup → People, or their follow-ups wait for nobody.
 - A record whose customer is no longer in Zoho has it written by name.
-- **Empty in Zoho, so not built:** Campaigns, Purchase Orders, Invoices, Cases, Price Books, Solutions.
-- **Not readable from outside Zoho, so not counted:** Documents and SalesInbox. Services, Projects and Voice of the
+- **Empty in Zoho, so not built:** Purchase Orders, Invoices, Cases, Price Books, Solutions.
+- Campaigns was empty in Zoho too. It is here because Ray Colors asked for it, and starts empty.
+- **Not readable from outside Zoho, so not counted:** Documents and SalesInbox. Files from Zoho are downloaded there and added to Sales → Documents by hand. Services, Projects and Voice of the
   Customer are in Zoho's menu but not among the modules it gives out.
 - Not brought over: the attached files themselves and emails, which Zoho does not give out this way.
 
@@ -77,7 +82,7 @@ keeps what it says, and Zoho fills its blanks.
 
 | Part | File |
 |---|---|
-| Tables, rules, lists | `packages/db/migrations/20261223000020_crm.sql`, `20261224000021_quotes.sql`, `20261225000022_activities.sql`, `20261226000023_all_businesses.sql` |
+| Tables, rules, lists | `packages/db/migrations/20261223000020_crm.sql`, `20261224000021_quotes.sql`, `20261225000022_activities.sql`, `20261226000023_all_businesses.sql`, `20261227000024_campaigns_documents.sql` |
 | Import | `packages/db/scripts/import-zoho.mjs` |
 | API | `apps/api/src/modules/crm`, `apps/api/src/modules/purchase` |
 | Screens | `apps/web/modules/crm`, put in the menu by `sales`, `sales-process`, `activities`, `masters` and `integrations` beside it |

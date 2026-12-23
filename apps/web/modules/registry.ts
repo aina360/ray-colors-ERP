@@ -2,7 +2,7 @@
 // an href and its screens, and it appears in the side menu on its own.
 import {
   ArrowLeftRight, Boxes, Building2, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Contact, FileText, FlaskConical, Handshake, History, IdCard, Layers, Mail, Network, Package, PackagePlus, PackageSearch, PhoneCall, Plug, Target,
-  DoorOpen, Droplets, Factory, HandCoins, IndianRupee, ListOrdered, Scale, Settings, ShoppingCart, SlidersHorizontal, Timer, Truck, Undo2, Users, Warehouse, type LucideIcon,
+  DoorOpen, Droplets, Factory, FolderOpen, HandCoins, IndianRupee, ListOrdered, Megaphone, Scale, Settings, ShoppingCart, SlidersHorizontal, Timer, Truck, Undo2, Users, Warehouse, type LucideIcon,
 } from "lucide-react";
 import { isOneOf, keeps, type Person } from "../shared/lib";
 
@@ -130,6 +130,10 @@ export const modules: Module[] = [
       { name: "Accounts", group: "Customers", icon: Building2, about: "Each customer with their people, deals, quotes and full history. They are the same customers as in Parties.", who: sells },
       { name: "Deals", group: "Customers", icon: Handshake, about: "What each customer needs, from inquiry to R&D, trial sample, quotation, and won or lost.", who: sells,
         adds: [{ label: "New deal", about: "What an existing customer needs.", who: sells, start: "deal" }] },
+      { name: "Campaigns", group: "Customers", icon: Megaphone, about: "Exhibitions, mailings and other efforts, what each cost, and the leads it brought.", who: sells,
+        adds: [{ label: "New campaign", about: "An exhibition, a mailing or a visit round.", who: sells, start: "campaign" }] },
+      { name: "Documents", group: "Customers", icon: FolderOpen, about: "Catalogues, price lists, data sheets, agreements and other files, on their own or about a customer.", who: sells,
+        adds: [{ label: "New document", about: "A file from this computer or phone.", who: sells, start: "document" }] },
     ],
   },
   {

@@ -170,6 +170,8 @@ export type FormSpec = {
   extra?: (v: Values, set: (name: string, value: string) => void) => ReactNode;
   /** Turns the typed values into what the API expects. May throw an ApiError to explain a mistake. */
   body: (v: Values, lines: Values[]) => unknown;
+  /** Sends it in its own way instead of by action, for example with a file. */
+  send?: (v: Values) => Promise<unknown>;
 };
 export type Values = Record<string, string>;
 
@@ -254,7 +256,7 @@ export function ActionForm({ spec, onClose, onDone }: { spec: FormSpec; onClose:
     setBusy(true);
     setError(undefined); // the answer to this try replaces the last one
     try {
-      const { result } = await act(spec.action, { ...(spec.body(values, lines) as object), ...(values.overrideReason ? { overrideReason: values.overrideReason } : {}) });
+      const { result } = spec.send ? { result: await spec.send(values) } : await act(spec.action, { ...(spec.body(values, lines) as object), ...(values.overrideReason ? { overrideReason: values.overrideReason } : {}) });
       onDone(result);
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError("The server did not answer. Is it running?", "SERVER"));

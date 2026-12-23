@@ -4,7 +4,11 @@ import express, { type NextFunction, type Request, type Response } from "express
 import pg from "pg";
 import { z } from "zod";
 import { auth } from "./auth.ts";
+import { id } from "./module.ts";
 import { modules } from "./modules/index.ts";
+
+// These open in the browser. Every other file is only ever saved, so that nothing inside it can run here.
+const SHOWN: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 
 export function createApp() {
   const connectionString = process.env.DATABASE_URL_APP;
@@ -46,6 +50,28 @@ export function createApp() {
     const args = action.args(action.input.parse(req.body));
     const rows = await asPerson(req.person, action.sql, args);
     res.json({ result: rows[0]?.result ?? null });
+  });
+
+  // A file comes in parts of up to 2 MB, so that it passes any proxy in front of this.
+  app.put("/api/:module/:file", express.raw({ type: "application/octet-stream", limit: "2mb" }), async (req, res, next) => {
+    const file = own(modules.get(req.params.module)?.files, req.params.file);
+    if (!file) return next();
+    const at = z.object({ id, part: z.string().regex(/^\d{1,4}$/) }).parse(req.query);
+    if (!Buffer.isBuffer(req.body)) return void res.status(400).json({ code: "INPUT", message: "The file did not arrive. Add it again" });
+    const rows = await asPerson(req.person, file.add, [at.id, at.part, req.body]);
+    res.json({ result: rows[0]?.result ?? null });
+  });
+  app.get("/api/:module/:file", async (req, res, next) => {
+    const file = own(modules.get(req.params.module)?.files, req.params.file);
+    if (!file) return next();
+    const [found] = await asPerson(req.person, file.read, [id.parse(req.query.id)]);
+    if (!found?.bytes) return void res.status(404).json({ code: "NOT_FOUND", message: "This document is not here any more" });
+    const type = SHOWN[String(found.file_name).split(".").pop()!.toLowerCase()];
+    res.set({
+      "content-type": type ?? "application/octet-stream", "x-content-type-options": "nosniff",
+      "content-disposition": `${type ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(found.file_name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
+    });
+    res.end(found.bytes);
   });
 
   app.use((_req, res) => void res.status(404).json({ code: "NOT_FOUND", message: "No such page" }));

@@ -7,6 +7,7 @@ import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, Panel, Table, useFind, type FormSpec } from "../../shared/ui";
 import { Back, choices, customers, dealStage, extras, Facts, History, isOurs, Kept, Next, ownerOr, people, Phone, SOURCES, STAGES, Tabs, useBusiness, useSome, Whose } from "./common";
+import { DocumentsOf } from "./documents";
 import { QuotesOf } from "./quotes";
 
 export const dealForm = (data: ScreenProps["data"], me: string, d?: Row, party?: Row): FormSpec => {
@@ -65,6 +66,7 @@ export function Deals(props: ScreenProps) {
           <Kept r={one} what="deal" />
         </Panel>
         <QuotesOf rows={data.quotes!.filter((q) => q.deal_id === one.id)} start={{ deal: one }} props={props} />
+        <DocumentsOf on={{ kind: "deal", id: one.id, name: one.title }} rows={data.documents!.filter((d) => d.deal_id === one.id)} props={props} />
         <History on={{ kind: "deal", id: one.id, name: one.title }} props={props} people={data["crm-people"]!} readOnly={!isOurs(one)} />
       </>
     );

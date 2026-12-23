@@ -13,6 +13,8 @@ export type ApiModule = {
   /** Changes. Each one calls a single database function, which makes every decision. */
   actions: Record<string, Action>;
   lists: Record<string, List>;
+  /** Files, kept in the database. add takes the id, the number of the part and its bytes; read takes the id and gives file_name and bytes. */
+  files?: Record<string, { add: string; read: string }>;
   /** Housekeeping SQL, run when the API starts and once a day after that. */
   daily?: string[];
 };

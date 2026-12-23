@@ -20,7 +20,7 @@ afterAll(closePools);
 
 describe("who sees it", () => {
   test("only Sales and Management read or write it", async () => {
-    for (const fn of ["crm_leads_for_me", "crm_contacts_for_me", "crm_deals_for_me", "crm_customers_for_me", "crm_quotes_for_me", "crm_associates_for_me"]) {
+    for (const fn of ["crm_leads_for_me", "crm_contacts_for_me", "crm_deals_for_me", "crm_customers_for_me", "crm_quotes_for_me", "crm_associates_for_me", "crm_campaigns_for_me", "crm_documents_for_me"]) {
       for (const who of [sales, head, mgmt]) await list(who, fn);
       for (const who of [rmHead, accounts, purchase]) await refused(list(who, fn), "RC007");
     }
@@ -30,7 +30,7 @@ describe("who sees it", () => {
     await refused(call(rmHead, "log_crm_activity", "party", party, "note", "x", null, null, null, null), "RC007");
   });
   test("the tables themselves are closed to the app", async () => {
-    for (const t of ["crm_leads", "crm_contacts", "crm_deals", "crm_activities", "crm_lead_list", "crm_activity_list", "zoho_originals", "crm_quotes", "crm_quote_lines", "crm_associates", "crm_associate_contacts", "crm_quote_list", "crm_products"]) await refused(app.query(`SELECT * FROM ${t}`), "42501");
+    for (const t of ["crm_leads", "crm_contacts", "crm_deals", "crm_activities", "crm_lead_list", "crm_activity_list", "zoho_originals", "crm_quotes", "crm_quote_lines", "crm_associates", "crm_associate_contacts", "crm_quote_list", "crm_products", "crm_campaigns", "crm_campaign_list", "crm_documents", "crm_document_parts", "crm_document_list"]) await refused(app.query(`SELECT * FROM ${t}`), "42501");
   });
   test("Purchase and the RM Store Head change suppliers; others cannot", async () => {
     const add = (by: string) => as(by, (c) => c.query("INSERT INTO suppliers (name) VALUES ($1)", [name("Supplier")]));
@@ -156,6 +156,88 @@ test("a follow-up waits for its own person until it is done, once", async () => 
   await call(mine, "finish_crm_follow_up", id, "Ordered");
   await refused(call(mine, "finish_crm_follow_up", id, null), "RC008", /done already/);
   expect(await due(mine)).toBe(0);
+});
+
+describe("a campaign", () => {
+  test("has the leads that name it, keeps them when it is renamed, and works out the cost of each", async () => {
+    const fair = name("Fair"), next = name("Fair");
+    const won = await call(sales, "save_crm_lead", null, { company: name("Met"), event: fair.toUpperCase() });
+    await call(sales, "save_crm_lead", null, { company: name("Met"), event: fair });
+    await call(sales, "save_crm_lead", null, { company: name("Met"), event: "Another" });
+    await insert("INSERT INTO crm_leads (company, event, owner_id, business) VALUES ('Theirs', $1, $2, 'Darteno')", fair, mgmt);
+    const id = await call(sales, "save_crm_campaign", null, { name: fair, type: "Exhibition", starts_on: "2026-02-05", ends_on: "2026-02-10", spent: "5000" });
+    await call(sales, "make_crm_customer", won, null, "Gujarat", null);
+    const mine = async () => (await list(sales, "crm_campaigns_for_me")).find((c) => c.id === id);
+    expect(await mine()).toMatchObject({ status: "planned", leads: 2, spoken: 1, won: 1, per_lead: "2500.00" });
+    await call(head, "save_crm_campaign", id, { name: next, type: "Exhibition", status: "done" });
+    expect(await mine()).toMatchObject({ name: next, status: "done", leads: 2, spent: null, per_lead: null });
+    expect((await row("SELECT count(*)::int AS n FROM crm_leads WHERE event = $1", fair)).n).toBe(1);   // Darteno's stays as it was
+  });
+  test("is not added twice, does not end before it starts, and is only for Sales", async () => {
+    const fair = name("Fair");
+    await call(sales, "save_crm_campaign", null, { name: fair, type: "Email" });
+    await refused(call(sales, "save_crm_campaign", null, { name: fair.toUpperCase(), type: "Email" }), "RC008", /already a campaign/);
+    await refused(call(sales, "save_crm_campaign", null, { name: name("Fair"), type: "Email", starts_on: "2026-02-05", ends_on: "2026-02-01" }), "RC008", /before it starts/);
+    await refused(call(sales, "save_crm_campaign", "999999999", { name: name("Fair"), type: "Email" }), "RC008", /no such campaign/);
+    await refused(call(purchase, "save_crm_campaign", null, { name: name("Fair"), type: "Email" }), "RC007");
+  });
+});
+
+describe("a document", () => {
+  const add = (by: string, on: string | null, id: string | null, file = "Price list.pdf", size = 5) => call(by, "add_crm_document", on, id, "Price list", "Price list", null, file, size);
+  const part = (by: string, id: string, n: number, bytes: string) => as(by, async (c) => (await c.query("SELECT add_crm_document_part($1, $2, $3) AS v", [id, n, Buffer.from(bytes)])).rows[0].v);
+  const file = async (by: string, id: string) => (await list(by, "crm_document_file", id))[0];
+  const shows = async (by: string, id: string) => (await list(by, "crm_documents_for_me")).find((d) => d.id === id);
+
+  test("shows once its last part is here, and comes back as it was", async () => {
+    const id = await add(sales, "party", party);
+    expect(await part(sales, id, 1, "abc")).toBe(false);
+    expect(await shows(sales, id)).toBeUndefined();
+    expect(await file(sales, id)).toBeUndefined();
+    for (const [n, bytes] of [[1, "de"], [3, "de"], [2, "defg"], [2, ""]] as [number, string][]) await refused(part(sales, id, n, bytes), "RC008", /did not arrive whole/);
+    await refused(part(head, id, 2, "de"), "RC008", /no such document/);
+    expect(await part(sales, id, 2, "de")).toBe(true);
+    expect(await shows(head, id)).toMatchObject({ party_id: party, account_id: party, size: 5, business: "Ray Colors" });
+    expect((await file(head, id)).bytes.toString()).toBe("abcde");
+    await refused(part(sales, id, 3, "f"), "RC008", /no such document/);
+    await refused(file(purchase, id), "RC007");
+  });
+  test("is changed and taken away by who added it, the Sales Head or Management", async () => {
+    const id = await add(head, null, null), other = await add(sales, null, null);
+    await part(head, id, 1, "abcde");
+    await part(sales, other, 1, "abcde");
+    await refused(call(sales, "save_crm_document", id, "Mine now", "Other", null), "RC007");
+    await refused(call(sales, "remove_crm_document", id), "RC007");
+    await call(sales, "save_crm_document", other, "Prices 2027", "Price list", "From January");
+    expect(await shows(sales, other)).toMatchObject({ name: "Prices 2027", note: "From January", file_name: "Price list.pdf", about: null });
+    await call(head, "remove_crm_document", other);
+    expect(await shows(sales, other)).toBeUndefined();
+    expect(await file(sales, other)).toBeUndefined();
+    await refused(call(sales, "remove_crm_document", other), "RC008", /no such document/);
+  });
+  test("is only a kind of file that is safe to pass on, up to 20 MB, on a record that is there", async () => {
+    for (const f of ["virus.exe", "page.html", "drawing.svg", "macro.xlsm", "pdf"]) await refused(add(sales, null, null, f), "RC008", /cannot be kept/);
+    await refused(add(sales, null, null, "big.zip", 20 * 1024 * 1024 + 1), "RC008", /larger than 20 MB/);
+    await refused(add(sales, null, null, "none.txt", 0), "RC008", /empty/);
+    await refused(add(sales, "deal", "999999999"), "RC008", /no such record/);
+    await refused(add(sales, "somewhere", party), "RC008", /no such record/);
+    await refused(add(purchase, null, null), "RC007");
+  });
+  test("about another business's customer is for Management only", async () => {
+    const theirs = await insert("INSERT INTO parties (name, state, business) VALUES ($1, 'Goa', 'Darteno')", name("Mill"));
+    await refused(add(sales, "party", theirs), "RC008", /no such record/);
+    const id = await add(mgmt, "party", theirs);
+    await part(mgmt, id, 1, "abcde");
+    expect(await shows(mgmt, id)).toMatchObject({ business: "Darteno" });
+    expect(await shows(sales, id)).toBeUndefined();
+    expect(await file(sales, id)).toBeUndefined();
+  });
+  test("of a lead goes with it to the customer it becomes", async () => {
+    const lead = await call(sales, "save_crm_lead", null, { company: name("Sheet") }), id = await add(sales, "lead", lead);
+    await part(sales, id, 1, "abcde");
+    const customer = await call(sales, "make_crm_customer", lead, null, "Gujarat", null);
+    expect(await shows(sales, id)).toMatchObject({ lead_id: lead, account_id: customer });
+  });
 });
 
 describe("the import from Zoho", () => {

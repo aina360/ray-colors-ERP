@@ -70,6 +70,8 @@ const ENTRIES = {
   "New lead": { at: "/sales/leads", form: true },
   "New contact": { at: "/sales/contacts", form: true },
   "New deal": { at: "/sales/deals", form: true },
+  "New campaign": { at: "/sales/campaigns", form: true },
+  "New document": { at: "/sales/documents", form: true },
   "New quote": { at: "/sales-process/quotes", form: true },
   "New task": { at: "/activities/tasks", form: true },
   "New meeting": { at: "/activities/meetings", form: true },
@@ -102,7 +104,7 @@ const all = Object.keys(ENTRIES);
 const not = (...out) => all.filter((e) => !out.includes(e));
 const keeper = ["Issue, send out or correct a lot", "Send a transfer", "Send for job work", "Send a returnable"];
 const managementOnly = ["Start an audit round", "New person"];
-const crm = ["New lead", "New deal", "New quote", "New task", "New meeting", "New call", "New contact", "New associate", "New contact person"];
+const crm = ["New lead", "New deal", "New campaign", "New document", "New quote", "New task", "New meeting", "New call", "New contact", "New associate", "New contact person"];
 const salesOnly = [...crm, "New sales order", "Plan a dispatch", "Enter an invoice number", "Let a vehicle out", "New party"];
 const labDesk = ["Set QC parameters", "New lab test"];
 const lab = ["Ask for Production QC", "Ask for Purchase QC", "Ask for Store QC", ...labDesk];
@@ -231,6 +233,49 @@ async function management(b, as, step) {
     await b.fill({ "Rate per kg, ₹": "230" }, { line: 1 });
     saved(await b.submit());
     expect(await one(`SELECT 1 FROM crm_quote_list n JOIN crm_quote_list o ON o.id = n.revises_id WHERE n.quote_no = '${no}' AND n.revision = 1 AND n.stage = 'draft' AND n.total = 27140 AND o.stage = 'sent' AND o.total = 28320`), "The revision or the quote it revises is wrong");
+  });
+  await enter("New campaign", () => b.fill({ Name: "Test Fair 2027", Type: "Exhibition", Status: "Running", "Spent, ₹": "9000" }), "SELECT 1 FROM crm_campaigns WHERE name = 'Test Fair 2027' AND status = 'active' AND spent = 9000");
+  await step("Management: a lead added on a campaign counts there", async () => {
+    await b.goto("/sales/campaigns");
+    await b.click("Test Fair 2027");
+    await b.click("New lead");
+    await b.fill({ Company: "Test Fair Visitor" });
+    saved(await b.submit());
+    expect((await b.text()).includes("Test Fair Visitor"), "The lead is not on its campaign");
+    expect((await b.text()).includes("₹9,000"), "The cost per lead is not worked out");
+  });
+  // A file is given to the form as a person choosing it would, large enough to be sent in several parts.
+  const choose = (file, kb) => b.js(`
+    const bytes = new Uint8Array(arg.kb * 1024).map((_, i) => (i * 7 + (i >> 9)) % 256), all = new DataTransfer();
+    all.items.add(new File([bytes], arg.file));
+    const e = $.dialog().querySelector("input[type=file]");
+    e.files = all.files;
+    e.dispatchEvent(new Event("change", { bubbles: true }));`, { file, kb });
+  await enter("New document", async () => {
+    await choose("Test prices (2027) ₹.pdf", 4000);
+    await b.fill({ About: "Test Films · Vapi", "What it is": "Price list", Note: "From January" });
+  }, "SELECT 1 FROM crm_document_list WHERE name = 'Test prices (2027) ₹' AND kind = 'Price list' AND about = 'Test Films' AND size = 4096000");
+  await step("Management: the document is on its account, opens as it was sent, and can be removed", async () => {
+    const { id } = await one("SELECT id FROM crm_document_list WHERE file_name LIKE 'Test prices%'");
+    const got = await b.js(`
+      const r = await fetch("/api/crm/document?id=" + arg), all = new Uint8Array(await r.arrayBuffer());
+      return { status: r.status, type: r.headers.get("content-type"), as: r.headers.get("content-disposition"), size: all.length, same: all.every((v, i) => v === (i * 7 + (i >> 9)) % 256) };`, id);
+    same(got, { status: 200, type: "application/pdf", as: "inline; filename*=UTF-8''Test%20prices%20%282027%29%20%E2%82%B9.pdf", size: 4096000, same: true }, "The file");
+    await b.goto("/sales/accounts");
+    await b.click("Test Films");
+    await b.until(`return $.words(document.querySelector("main")).includes("Test prices (2027)")`, "the document on the account", 15000);
+    await b.goto("/sales/documents");
+    await b.menu("Test prices (2027) ₹", "Remove");
+    saved(await b.submit());
+    expect(!(await b.text()).includes("Test prices"), "It still shows");
+  });
+  await step("Management: a program is refused as a document, and so is no file at all", async () => {
+    await b.goto("/sales/documents");
+    await b.click("New document");
+    refused(await b.submit(), /Choose a file/);
+    await choose("setup.exe", 1);
+    refused(await b.submit(), /cannot be kept here/);
+    await b.closeForm();
   });
   await step("Another business's records: Management reads them, Sales does not find them", async () => {
     await db.query(`WITH p AS (INSERT INTO parties (name, state, business) VALUES ('Test Mills', 'Goa', 'Darteno') RETURNING id)

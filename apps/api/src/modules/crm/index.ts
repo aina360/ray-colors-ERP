@@ -77,7 +77,23 @@ export const crm: ApiModule = {
       "SELECT save_crm_associate_contact($1, $2, $3) AS result",
       ({ id: contact, associateId, active, ...i }) => [contact, associateId, { ...i, is_active: active }],
     ),
+    "save-campaign": action(
+      z.object({
+        id: optId, name: text, type: text, status: z.enum(["planned", "active", "done", "cancelled"]), startsOn: optDate, endsOn: optDate, place: optText, budget: optMoney, spent: optMoney, details: optLong, ownerId: optId,
+      }),
+      "SELECT save_crm_campaign($1, $2) AS result",
+      ({ id: campaign, startsOn, endsOn, ownerId, ...i }) => [campaign, { ...i, starts_on: startsOn, ends_on: endsOn, owner_id: ownerId }],
+    ),
+    // Its parts follow, by PUT to crm/document.
+    "add-document": action(
+      z.object({ on: z.enum(["lead", "party", "deal", "campaign"]).nullable(), id: optId, name: text, kind: text, note: optLong, fileName: z.string().trim().min(1, "Choose a file").max(255), size: z.number().int().max(2 ** 31 - 1) }),
+      "SELECT add_crm_document($1, $2, $3, $4, $5, $6, $7) AS result",
+      (i) => [i.on, i.id, i.name, i.kind, i.note, i.fileName, i.size],
+    ),
+    "save-document": action(z.object({ id, name: text, kind: text, note: optLong }), "SELECT save_crm_document($1, $2, $3, $4) AS result", (i) => [i.id, i.name, i.kind, i.note]),
+    "remove-document": action(z.object({ id }), "SELECT remove_crm_document($1) AS result", (i) => [i.id]),
   },
+  files: { document: { add: "SELECT add_crm_document_part($1, $2, $3) AS result", read: "SELECT * FROM crm_document_file($1)" } },
   lists: {
     leads: personal("SELECT * FROM crm_leads_for_me()"),
     contacts: personal("SELECT * FROM crm_contacts_for_me()"),
@@ -86,6 +102,8 @@ export const crm: ApiModule = {
     quotes: personal("SELECT * FROM crm_quotes_for_me()"),
     "quote-lines": personal("SELECT * FROM crm_quote_lines_for_me($1::bigint)", "quote"),
     "other-products": personal("SELECT * FROM crm_products_for_me()"),
+    campaigns: personal("SELECT * FROM crm_campaigns_for_me()"),
+    documents: personal("SELECT * FROM crm_documents_for_me()"),
     associates: personal("SELECT * FROM crm_associates_for_me()"),
     tasks: personal("SELECT * FROM crm_activities_for_me('task')"),
     meetings: personal("SELECT * FROM crm_activities_for_me('meeting')"),

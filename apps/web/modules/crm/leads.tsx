@@ -5,6 +5,7 @@ import { day, type Row } from "../../shared/lib";
 import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, Panel, Table, useFind, type Field } from "../../shared/ui";
+import { DocumentsOf } from "./documents";
 import { Back, choices, customers, extras, Facts, History, isOurs, Kept, LEAD, leadStatus, Mail, Next, ownerOr, people, Phone, SOURCES, Tabs, useBusiness, useSome, Whose } from "./common";
 
 const HEAT = { hot: "bad", warm: "warn", cold: "plain" } as const;
@@ -12,17 +13,20 @@ const Heat = ({ v }: { v: keyof typeof HEAT | null }) => (v ? <Badge tone={HEAT[
 /** The known list, plus the value a record already has. */
 const withNow = (list: string[], now?: string | null) => choices(now && !list.includes(now) ? [...list, now] : list);
 
-function useLeadForm({ data, open }: ScreenProps) {
+export function useLeadForm({ data, open }: ScreenProps) {
   const { me } = useMe();
-  const events = [...new Set(data.leads!.map((l) => l.event as string).filter(Boolean))];
-  return (l?: Row) => {
+  const campaigns = data.campaigns!.map((c) => c.name as string);
+  // An exhibition that leads came from can be chosen before it is a campaign.
+  const events = [...new Set(data.leads!.filter(isOurs).map((l) => l.event as string).filter((e) => e && !campaigns.some((c) => c.toLowerCase() === e.toLowerCase())))];
+  return (l?: Row, campaign?: string) => {
+    const from = campaigns.find((c) => c.toLowerCase() === l?.event?.toLowerCase()) ?? l?.event ?? campaign;
     const f = (name: string, label: string, initial?: string | null, more: Partial<Field> = {}): Field => ({ name, label, optional: true, initial: initial ?? "", ...more });
     open({
       title: l ? `Change ${l.company}` : "New lead", wide: true, extra: () => null, action: "crm/save-lead", button: "Save", done: l ? "Lead saved" : "Lead added",
       fields: [
         f("company", "Company", l?.company, { optional: false }), f("person", "Person", l?.person), f("designation", "Designation", l?.designation),
         f("mobile", "Mobile", l?.mobile), f("phone", "Phone", l?.phone), f("email", "Email", l?.email),
-        f("source", "Came from", l?.source, { type: "select", options: withNow(SOURCES, l?.source) }), f("event", "Exhibition", l?.event, { hint: events.length ? `Written the same each time, such as ${events[0]}.` : "For example Plastindia 2026." }),
+        f("source", "Came from", l?.source, { type: "select", options: withNow(SOURCES, l?.source) }), ...(campaigns.length + events.length ? [f("event", "Campaign or exhibition", from, { type: "select", options: choices([...campaigns, ...events], "None"), hint: "A new one is added on Sales → Campaigns." })] : []),
         f("category", "How likely", l?.category, { type: "select", options: [{ value: "", label: "Not known" }, { value: "hot", label: "Hot" }, { value: "warm", label: "Warm" }, { value: "cold", label: "Cold" }] }),
         f("application", "Application", l?.application), f("industry", "Industry", l?.industry), f("website", "Website", l?.website),
         f("address", "Address", l?.address), f("city", "City", l?.city), f("state", "State", l?.state),
@@ -107,6 +111,7 @@ function Lead({ l, props, form }: { l: Row; props: ScreenProps; form: (l: Row) =
         ].filter(([k]) => k !== "Mobile" || l.mobile) as [string, React.ReactNode][]} />
         <Kept r={l} what="lead" />
       </Panel>
+      <DocumentsOf on={{ kind: "lead", id: l.id, name: l.company }} rows={data.documents!.filter((d) => d.lead_id === l.id)} props={props} />
       <History on={{ kind: "lead", id: l.id, name: l.company }} props={props} people={data["crm-people"]!} readOnly={!isOurs(l)} />
     </>
   );

@@ -36,6 +36,12 @@ export const getList = <T = Row[]>(name: string): Promise<T> =>
 /** A change. When the session has ended it only says so: the typed form must not be lost. */
 export const act = <T = { result: unknown }>(action: string, body: unknown): Promise<T> =>
   fetch(`/api/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(read);
+/** Sends a file in parts of 1.5 MB, which every proxy lets through. */
+export async function sendFile(address: string, id: string, file: File) {
+  const step = 1.5 * 1024 * 1024;
+  for (let at = 0, part = 1; at < file.size; at += step, part++)
+    await fetch(`/api/${address}?id=${id}&part=${part}`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: await file.slice(at, at + step).arrayBuffer() }).then(read);
+}
 
 // Intl formats decimal text exactly, so a weight is never turned into a floating-point number.
 const kgFormat = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
