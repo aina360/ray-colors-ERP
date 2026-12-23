@@ -157,3 +157,19 @@ The whole design is in payroll-design.md. **Confirm each.**
 | What are PF and ESI worked out on? | Each person's Basic + DA, never less than half of their pay |
 | Who changes pay? | Management only. HR can set it when adding a new person |
 | May Management approve what they entered themselves? | Yes |
+
+## I. Leads, quotes, activities and masters (moved from Zoho CRM)
+
+The whole design is in crm-design.md. **Confirm each.**
+
+| Question | Our answer for now |
+|---|---|
+| The Zoho account also holds Darteno and Ray Nano. Bring them too? | Yes, everything (asked for on 23 December 2026). Only Management sees it, and it is read, not changed, because the people of those businesses do not work in this ERP |
+| Who sees leads, deals and customer contacts? | Management, Sales Head and Sales |
+| Pack size of the 328 products from Zoho? | 25 kg each. Zoho has none. Change it on Setup → Items where it differs |
+| Zoho's January sales order | A note on its deal, not an open order |
+| Accounts that look like the same customer twice | Kept apart, as in Zoho. Ray Colors says which are one |
+| Where are they in the menu? | As in Zoho: Sales, Sales Process, Activities, Masters, Integrations. Deals is in Sales |
+| Who changes suppliers? | Purchase and the RM Store Head |
+| Numbers of new quotes? | QT-00001 onwards. A revision keeps the number and adds R1, R2 |
+| Does a won quote become a sales order by itself? | Not yet. Sales books the order |

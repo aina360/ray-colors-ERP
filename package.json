@@ -18,6 +18,7 @@
     "db:sign-in": "node packages/db/scripts/give-sign-in.mjs",
     "test:acceptance": "npm run --prefix packages/db test",
     "typecheck": "npm run --prefix packages/db typecheck && npm run --prefix apps/api typecheck && npm run --prefix apps/web typecheck",
+    "test:browser": "node tests/e2e/all.mjs",
     "test:e2e": "node tests/e2e/day-at-ray.mjs",
     "test:plan": "node tests/e2e/test-plan.mjs",
     "test:entries": "node tests/e2e/entries.mjs",

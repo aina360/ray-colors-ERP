@@ -73,7 +73,8 @@ A new kind of document is a new row in `doc_types`, plus its routes in `pool_rou
 | Work orders | free stock, cost of each issue | reservations; closure output into FG, Chips, Washing, Reusable, Off Batch, Scrap (`closure`) |
 | Lab (built, first part) | the lots of work orders, and what is received into Quarantine | no stock. `qc_decide()` refuses to clear, and `load_dispatch()` to load, a lot the Lab has not passed. Only for items with QC parameters |
 | Sales (built, first part) | free finished goods | reservations for each planned dispatch, and the `dispatch` movement when it is loaded (`load_dispatch`) |
-| Purchase | free and reserved stock, last landed rate | nothing directly; its orders are received through goods inward |
+| CRM (built; shown as Sales, Sales Process, Activities, Masters) | nothing: its customers are Sales' `parties` | nothing. Private like HR: read through `crm_*_for_me()` |
+| Purchase (suppliers built) | free and reserved stock, last landed rate | nothing directly; its orders are received through goods inward |
 | Costing | `work_order_usage` (net kg and cost per kg) | nothing |
 | HR & Payroll (built, first part) | nothing: only people and their positions | nothing. Its tables are private and read through functions that check who is asking |
 | Sales, next | `outward_balances` for material at a party | will take over `sample`; job work and returnables stay in Store (`outward`) |
@@ -101,6 +102,7 @@ module by copying the pattern there.
    them until the report is locked; a list that depends on who is asking has `personal: true`. Parts 2 to 7 are still to come.
 5. **HR & Payroll**: first part built (module code `hr`, docs/payroll-design.md): companies, employees, attendance,
    advances, the salary run, approval, payment and payslips. Loans, leave, letters and gratuity are still to come.
-5. **Purchase** and **Costing**.
+6. **CRM**: built (module code `crm`, docs/crm-design.md), with the data of Zoho CRM.
+7. **Purchase**: only its suppliers so far (API code `purchase`, shown in Masters as Vendors). Then **Costing**.
 
 Before any of it is used outside this computer it needs a server with HTTPS, its own passwords, and backups.

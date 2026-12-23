@@ -7,10 +7,13 @@ import { ApiError, day, isOneOf, isZero, keeps, kg, time, type Person, type Row 
 import { ModulePage, useStart, type Screen, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, More, Panel, Table, useFind, type Field } from "../../shared/ui";
-import { guards, invoices } from "../registry";
+import { Accounts, Contacts } from "../crm/accounts";
+import { Deals } from "../crm/deals";
+import { Leads } from "../crm/leads";
+import { guards, invoices, sells } from "../registry";
 import { picked, PickTable } from "../store/common";
+import { Parties } from "./parties";
 
-const sells = (p: Person) => isOneOf(p, "SALES_HEAD", "SALES");
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 const inDays = (d: number) => new Date(Date.now() + 5.5 * 36e5 + d * 864e5).toISOString().slice(0, 10);
 
@@ -274,48 +277,17 @@ function Gate(props: ScreenProps) {
   );
 }
 
-// ----------------------------------------------------------------- parties
-
-function Parties({ data, open }: ScreenProps) {
-  const { me } = useMe();
-  const [rows, find] = useFind(data["all-parties"]!, ["name", "city", "state", "gstin"], "Find a party");
-  const fields = (p?: Row): Field[] => [
-    { name: "name", label: "Name", initial: p?.name },
-    { name: "gstin", label: "GSTIN", optional: true, initial: p?.gstin ?? "", hint: "15 letters and digits. Leave empty if unregistered." },
-    { name: "state", label: "State", initial: p?.state ?? "Gujarat" }, { name: "city", label: "City", optional: true, initial: p?.city ?? "" },
-    { name: "contactName", label: "Contact person", optional: true, initial: p?.contact_name ?? "" }, { name: "phone", label: "Phone", optional: true, initial: p?.phone ?? "" },
-  ];
-  const add = () => open({ title: "New party", action: "sales/add-party", button: "Add", done: "Party added", fields: fields(), body: (v) => v });
-  const edit = (p: Row) => open({
-    title: `Change ${p.name}`, action: "sales/edit-party", button: "Save", done: "Party saved",
-    fields: [...fields(p), { name: "active", label: "In use", type: "select", initial: String(p.is_active), options: [{ value: "true", label: "Yes" }, { value: "false", label: "No, switched off" }] }],
-    body: (v) => ({ ...v, active: v.active === "true", id: p.id }),
-  });
-  useStart({ party: sells(me) && add });
-  return (
-    <Panel action={<>{find}{sells(me) && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New party</Button>}</>}>
-      <Table head={["Party", "GSTIN", "City and state", "Contact", { n: "Open orders" }, ""]} empty={data["all-parties"]!.length ? "Nothing matches." : "No parties yet."}>
-        {rows.map((p) => (
-          <tr key={p.id} className={p.is_active ? "" : "text-soft"}>
-            <td className="font-medium">{p.name}{!p.is_active && <span className="ml-2"><Badge>Switched off</Badge></span>}</td>
-            <td className="whitespace-nowrap">{p.gstin ?? <span className="text-soft">Unregistered</span>}</td>
-            <td>{[p.city, p.state].filter(Boolean).join(", ")}</td>
-            <td>{p.contact_name}{p.phone && <span className="block text-xs text-soft">{p.phone}</span>}</td>
-            <td className="num">{p.open_orders}<span className="block text-xs text-soft">of {p.orders}</span></td>
-            <td className="text-right">{sells(me) && <Button small onClick={() => edit(p)}>Change</Button>}</td>
-          </tr>
-        ))}
-      </Table>
-    </Panel>
-  );
-}
-
 const s = (...names: string[]) => names.map((n) => `sales/${n}`);
+const c = (...names: string[]) => names.map((n) => `crm/${n}`);
 const screens: Screen[] = [
   { name: "Sales orders", Component: Orders, lists: s("orders", "parties", "products", "units", "sales-alerts") },
   { name: "Dispatches", Component: Dispatches, lists: s("dispatches", "dispatch-lines", "fg-stock", "units", "sales-alerts") },
   { name: "Gate", Component: Gate, lists: s("dispatches", "fg-stock") },
   { name: "Parties", Component: Parties, lists: s("all-parties") },
+  { name: "Leads", Component: Leads, lists: c("leads", "customers", "crm-people") },
+  { name: "Contacts", Component: Contacts, lists: c("contacts", "customers", "crm-people") },
+  { name: "Accounts", Component: Accounts, lists: [...c("customers", "contacts", "deals", "quotes", "crm-people"), ...s("products", "all-parties")] },
+  { name: "Deals", Component: Deals, lists: [...c("deals", "customers", "contacts", "quotes", "crm-people"), ...s("products")] },
 ];
 
 export function SalesModule() {

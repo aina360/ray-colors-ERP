@@ -7,7 +7,7 @@ import { action, id, kg, optBags, optDate, optKg, optText, text, type ApiModule 
 const signedKg = z.string().trim().regex(/^-?\d{1,11}(\.\d{1,3})?$/, "Enter kg, or a minus figure to take off, with at most 3 decimals");
 const optGstin = z.preprocess((v) => (typeof v === "string" ? v.trim().toUpperCase() || null : (v ?? null)),
   z.string().regex(/^[0-9]{2}[0-9A-Z]{13}$/, "A GSTIN is 15 letters and digits, starting with the 2-digit state code").nullable());
-const party = { name: text, gstin: optGstin, state: text, city: optText, contactName: optText, phone: optText };
+const party = { name: text, gstin: optGstin, state: text, city: optText, contactName: optText, phone: optText, address: optText, pincode: optText, pan: optText };
 
 // One row per dispatch, with its order, party and how far it has gone.
 const DISPATCHES = `SELECT d.id, d.dispatch_no, d.status, d.planned_kg, d.planned_date::text, d.transporter, d.note, d.godown_id, g.godown_name AS unit, g.has_guard,
@@ -24,13 +24,13 @@ export const sales: ApiModule = {
   actions: {
     "add-party": action(
       z.object(party),
-      "INSERT INTO parties (name, gstin, state, city, contact_name, phone) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id AS result",
-      (i) => [i.name, i.gstin, i.state, i.city, i.contactName, i.phone],
+      "INSERT INTO parties (name, gstin, state, city, contact_name, phone, address, pincode, pan) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id AS result",
+      (i) => [i.name, i.gstin, i.state, i.city, i.contactName, i.phone, i.address, i.pincode, i.pan],
     ),
     "edit-party": action(
       z.object({ id, ...party, active: z.boolean() }),
-      "UPDATE parties SET name = $2, gstin = $3, state = $4, city = $5, contact_name = $6, phone = $7, is_active = $8 WHERE id = $1 RETURNING id AS result",
-      (i) => [i.id, i.name, i.gstin, i.state, i.city, i.contactName, i.phone, i.active],
+      "UPDATE parties SET name = $2, gstin = $3, state = $4, city = $5, contact_name = $6, phone = $7, is_active = $8, address = $9, pincode = $10, pan = $11 WHERE id = $1 RETURNING id AS result",
+      (i) => [i.id, i.name, i.gstin, i.state, i.city, i.contactName, i.phone, i.active, i.address, i.pincode, i.pan],
     ),
     "create-order": action(
       z.object({ partyId: id, itemId: id, qtyKg: kg, poNo: optText, poDate: optDate, transporter: optText, terms: optText, dispatchBy: optDate, remarks: optText }),
@@ -103,7 +103,8 @@ export const sales: ApiModule = {
           LEFT JOIN lab_lot_status q ON q.work_order_id = l.source_work_order_id WHERE s.pool = 'FG' AND s.qty_kg > 0
           ORDER BY s.non_moving_flag DESC, s.origin_date, s.location_id`,
     parties: "SELECT id, name, city, state FROM parties WHERE is_active ORDER BY name",
-    "all-parties": `SELECT p.*, (SELECT count(*)::int FROM sales_orders o WHERE o.party_id = p.id) AS orders,
+    // What Sales noted about a party is private, and shows only in the CRM.
+    "all-parties": `SELECT p.id, p.name, p.gstin, p.pan, p.state, p.city, p.address, p.pincode, p.contact_name, p.phone, p.is_active, (SELECT count(*)::int FROM sales_orders o WHERE o.party_id = p.id) AS orders,
           (SELECT count(*)::int FROM sales_orders o WHERE o.party_id = p.id AND o.status = 'open') AS open_orders
           FROM parties p ORDER BY p.is_active DESC, p.name`,
     products: "SELECT id, item_code, item_name, standard_pack_kg FROM items WHERE item_type = 'FG' AND is_active ORDER BY item_name",

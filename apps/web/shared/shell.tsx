@@ -200,7 +200,7 @@ const waitingFor = (me: Person, counts: Record<string, Row>) => built.reduce((al
  * with a line down the side, and one with a single page is a plain link. The module you are in is open and outlined.
  */
 function Nav({ me, counts, path, onFinder }: { me: Person; counts: Record<string, Row>; path: string; onFinder?: boolean }) {
-  const current = built.find((m) => path.startsWith(m.href!));
+  const current = built.find((m) => path.split("/")[1] === m.href!.slice(1));
   const [open, setOpen] = useState<Set<string>>(() => new Set([(current ?? built[0])!.code]));
   const [filter, setFilter] = useState("");
   // Going into a module, from the New entry menu or a link, opens it. Folding it shut afterwards is the person's choice.
@@ -240,8 +240,8 @@ function Nav({ me, counts, path, onFinder }: { me: Person; counts: Record<string
           const all = !asked.length || matches(m.name);
           const pages = own.filter((sc) => all || matches(sc.name));
           if (!pages.length) return null;
-          // One page: nothing to fold open.
-          if (own.length === 1) {
+          // One page: nothing to fold open, unless the module is only a heading for it, as Integrations is.
+          if (own.length === 1 && (m.screens!.length > 1 || own[0]!.name === m.name)) {
             const sc = own[0]!;
             return (
               <Link key={m.code} href={`${m.href}/${slug(sc.name)}`} aria-current={inside ? "page" : undefined} className={`${row(inside)} mt-1`}>

@@ -57,6 +57,8 @@ time and never touch `raycolors`.
 | `packages/db/tests/lab.test.ts`, `tests/e2e/lab.mjs` | The Lab: who may do what, when a reading may be seen, and what a report lets Store and Sales do (`npm run test:lab`) |
 | `packages/db/tests/payroll.test.ts`, `tests/e2e/hr.mjs` | HR & Payroll: the salary sums, who may see them, and HR → Management → Accounts (`npm run test:hr`) |
 | `tests/e2e/entries.mjs` | Who can enter what: all 21 sign-ins use **New entry**; Management saves one of everything; Sales against the Excel columns (`npm run test:entries`) |
+| `packages/db/tests/crm.test.ts` | The CRM: who sees it, leads to customers, deals, quotes, associates, follow-ups, and the import from Zoho (`docs/crm-design.md`) |
+| `tests/e2e/all.mjs` | Every browser suite, two at a time, each on a database of its own, so your data in `raycolors` stays (`npm run test:browser`, after `npm run build`) |
 | `docs/test-plan.md` | The test roadmap: every login, phase by phase test cases with expected results, calculations to check, a bug template, and the findings. `npm run test:plan` runs it in a browser |
 | `docs/deploy-vps.md` | Putting the ERP on a Hostinger VPS, updated by pushing to GitHub (`deploy/`, `.github/workflows/deploy.yml`) |
 | `docs/terms-explained.md` | Every page and every column on it (bays, counted, book, gap, allowed, reserved, free…), who enters, and the Excel it matches |

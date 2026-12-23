@@ -67,6 +67,17 @@ const ENTRIES = {
   "Start an audit round": { at: "/store/audits", form: true },
   "New work order": { at: "/production/work-orders", form: true },
   "Record production and material back": { at: "/production/work-orders" },
+  "New lead": { at: "/sales/leads", form: true },
+  "New contact": { at: "/sales/contacts", form: true },
+  "New deal": { at: "/sales/deals", form: true },
+  "New quote": { at: "/sales-process/quotes", form: true },
+  "New task": { at: "/activities/tasks", form: true },
+  "New meeting": { at: "/activities/meetings", form: true },
+  "New call": { at: "/activities/calls", form: true },
+  "New product": { at: "/masters/products", form: true },
+  "New vendor": { at: "/masters/vendors", form: true },
+  "New associate": { at: "/masters/associates", form: true },
+  "New contact person": { at: "/masters/associates-contact-person", form: true },
   "New sales order": { at: "/sales/sales-orders", form: true },
   "Plan a dispatch": { at: "/sales/sales-orders", button: "Plan dispatch" },
   "Load a vehicle": { at: "/sales/dispatches", button: "Load" },
@@ -91,16 +102,17 @@ const all = Object.keys(ENTRIES);
 const not = (...out) => all.filter((e) => !out.includes(e));
 const keeper = ["Issue, send out or correct a lot", "Send a transfer", "Send for job work", "Send a returnable"];
 const managementOnly = ["Start an audit round", "New person"];
-const salesOnly = ["New sales order", "Plan a dispatch", "Enter an invoice number", "Let a vehicle out", "New party"];
+const crm = ["New lead", "New deal", "New quote", "New task", "New meeting", "New call", "New contact", "New associate", "New contact person"];
+const salesOnly = [...crm, "New sales order", "Plan a dispatch", "Enter an invoice number", "Let a vehicle out", "New party"];
 const labDesk = ["Set QC parameters", "New lab test"];
 const lab = ["Ask for Production QC", "Ask for Purchase QC", "Ask for Store QC", ...labDesk];
 const payroll = ["Enter attendance", "Give an advance", "New employee"];
-const head = not(...managementOnly, ...salesOnly, ...lab, ...payroll, "Clear, hold or reject material");
-const selling = ["New sales order", "Plan a dispatch", "Enter an invoice number", "New party"];
+const head = not("New vendor", ...managementOnly, ...salesOnly, ...lab, ...payroll, "Clear, hold or reject material");
+const selling = [...crm, "New sales order", "Plan a dispatch", "Enter an invoice number", "New party"];
 const MAY = {
-  management: all, "hr.office": payroll, "qc.head": not(...managementOnly, ...salesOnly, ...payroll),
-  "prod.head": [...head, "Ask for Production QC"], "rm.head": [...head, "Ask for Purchase QC"], "fg.head": head, "tech.head": not(...managementOnly, ...salesOnly, ...payroll),
-  "lab.incharge": [...lab, "Clear, hold or reject material"], "lab.operator": [], production: ["Ask for Production QC"], purchase: ["Ask for Purchase QC"],
+  management: all, "hr.office": payroll, "qc.head": not("New vendor", ...managementOnly, ...salesOnly, ...payroll),
+  "prod.head": [...head, "Ask for Production QC"], "rm.head": [...head, "Ask for Purchase QC", "New vendor"], "fg.head": head, "tech.head": not("New vendor", ...managementOnly, ...salesOnly, ...payroll),
+  "lab.incharge": [...lab, "Clear, hold or reject material"], "lab.operator": [], production: ["Ask for Production QC"], purchase: ["Ask for Purchase QC", "New vendor"],
   "rm.incharge": [...keeper, "Receive goods", "Ask for Purchase QC"],
   "wr.incharge": [...keeper, "Record production and material back"],
   "obr.incharge": [...keeper, "Receive a customer return", "Record production and material back"],
@@ -183,6 +195,78 @@ async function management(b, as, step) {
   await enter("Start an audit round", () => b.fill({ "Counted by": "Demo Technical Head" }), "SELECT 1 FROM audit_rounds WHERE status <> 'cleared'");
   await enter("New party", () => b.fill({ Name: "Test Films", State: "Gujarat", City: "Vapi" }), "SELECT 1 FROM parties WHERE name = 'Test Films'");
   await enter("New sales order", () => b.fill({ Party: "Test Films", Product: "Black Masterbatch", "Quantity, kg": "100" }), "SELECT 1 FROM sales_order_book WHERE party = 'Test Films' AND balance_kg = 100");
+  await enter("New vendor", () => b.fill({ Name: "Test Pigments", GSTIN: "24AAAAA0000A1Z5", City: "Vapi" }), "SELECT 1 FROM suppliers WHERE name = 'Test Pigments'");
+  await enter("New lead", () => b.fill({ Company: "Test Pipes", Person: "Test Buyer", Mobile: "90000 00001", "How likely": "Hot", State: "Gujarat", "What they need": "Black for pipes" }), "SELECT 1 FROM crm_leads WHERE company = 'Test Pipes' AND category = 'hot' AND status = 'new'");
+  await enter("New contact", () => b.fill({ Account: "Test Films", Name: "Test Contact" }), "SELECT 1 FROM crm_contacts WHERE name = 'Test Contact'");
+  await enter("New deal", () => b.fill({ "What they need": "Test White", Customer: "Test Films", "Worth, ₹": "42000" }), "SELECT 1 FROM crm_deals WHERE title = 'Test White' AND amount = 42000 AND stage = 'inquiry'");
+  await enter("New associate", () => b.fill({ "Company or person": "Test Agent", Country: "Nepal" }), "SELECT 1 FROM crm_associates WHERE name = 'Test Agent' AND business = 'Ray Colors'");
+  await enter("New contact person", () => b.fill({ Associate: "Test Agent", Name: "Agent Person", Mobile: "90000 00002" }), "SELECT 1 FROM crm_associate_contacts c JOIN crm_associates s ON s.id = c.associate_id WHERE c.name = 'Agent Person' AND s.name = 'Test Agent'");
+  await enter("New product", () => b.fill({ "Product code": "FG-MST", Name: "Test Beige Masterbatch", "Standard pack": "25" }), "SELECT 1 FROM items WHERE item_code = 'FG-MST' AND item_type = 'FG'");
+  await enter("New task", () => b.fill({ "Account or lead": "Test Films · Vapi", "What to do": "Send the price list", By: inDays(2) }), "SELECT 1 FROM crm_activities a JOIN parties p ON p.id = a.party_id WHERE a.kind = 'task' AND a.subject = 'Send the price list' AND p.name = 'Test Films'");
+  await enter("New meeting", () => b.fill({ "Account or lead": "Test Films · Vapi", "What was said": "Met at their plant" }), "SELECT 1 FROM crm_activities WHERE kind = 'meeting' AND body = 'Met at their plant'");
+  await enter("New call", () => b.fill({ "Account or lead": "Test Pipes · Test Buyer · lead", "What it was": "Missed call", "What was said": "Rang once" }), "SELECT 1 FROM crm_activities a JOIN crm_leads l ON l.id = a.lead_id WHERE a.kind = 'call' AND a.direction = 'missed' AND l.company = 'Test Pipes'");
+  await step("Management: an activity, a quote and an account lead to each other", async () => {
+    await b.goto("/activities/meetings");
+    await b.click("Test Films");
+    await b.until(`return location.pathname === "/sales/accounts" && $.words(document.querySelector("main")).includes("Met at their plant")`, "the account with its history", 15000);
+    await b.goto("/masters/vendors");
+    expect((await b.text()).includes("Test Pigments"), "The vendor is not listed");
+    await b.goto("/integrations/salesinbox");
+    expect((await b.text()).includes("No mailbox is connected yet"), "SalesInbox does not say that nothing is connected");
+  });
+  await enter("New quote", async () => {
+    await b.fill({ Customer: "Test Films", "What it is for": "Test Black, 100 kg" });
+    await b.fill({ Product: "Black Masterbatch", Kg: "100", "Rate per kg, ₹": "250" }, { line: 1 });
+  }, "SELECT 1 FROM crm_quote_list WHERE subject = 'Test Black, 100 kg' AND total = 29500 AND stage = 'draft'");
+  await step("Management: changes the draft quote, sends it, and revises it", async () => {
+    const no = (await one("SELECT quote_no FROM crm_quotes WHERE subject = 'Test Black, 100 kg'")).quote_no;
+    await b.goto("/sales-process/quotes");
+    await b.click(no);
+    await b.click("Change");
+    await b.fill({ "Rate per kg, ₹": "240" }, { line: 1 });
+    saved(await b.submit());
+    await b.click("Mark as sent");
+    saved(await b.submit());
+    await b.click("Revise");
+    await b.fill({ "Rate per kg, ₹": "230" }, { line: 1 });
+    saved(await b.submit());
+    expect(await one(`SELECT 1 FROM crm_quote_list n JOIN crm_quote_list o ON o.id = n.revises_id WHERE n.quote_no = '${no}' AND n.revision = 1 AND n.stage = 'draft' AND n.total = 27140 AND o.stage = 'sent' AND o.total = 28320`), "The revision or the quote it revises is wrong");
+  });
+  await step("Another business's records: Management reads them, Sales does not find them", async () => {
+    await db.query(`WITH p AS (INSERT INTO parties (name, state, business) VALUES ('Test Mills', 'Goa', 'Darteno') RETURNING id)
+      INSERT INTO crm_deals (title, party_id, stage, stage_name, owner_name, business, extra) SELECT 'Twin mill', id, 'quotation', 'Final Negotiation', 'Outside Owner', 'Darteno', '{"Model": "TM-9"}' FROM p`);
+    await b.goto("/sales/deals");
+    await b.click("Darteno");
+    await b.click("Twin mill");
+    const text = await b.text();
+    for (const t of ["Final Negotiation", "TM-9", "Outside Owner", "kept as it was in Zoho"]) expect(text.includes(t), `"${t}" is not on the deal`);
+    for (const t of ["Move stage", "Log a call or note", "Make a quote"]) expect(!text.includes(t), `"${t}" is offered`);
+    await b.goto("/sales/parties");
+    expect(!(await b.text()).includes("Test Mills"), "It is among the parties that Sales sells to");
+    await as("sales");
+    await b.goto("/sales/accounts");
+    expect(!(await b.text()).includes("Test Mills"), "Sales sees another business's customer");
+    await as("management");
+  });
+  await step("Management: calls the lead, sets a follow-up, finishes it, and makes it a customer", async () => {
+    await b.goto("/sales/leads");
+    await b.click("Test Pipes");
+    await b.click("Log a call or note");
+    await b.fill({ "What it was": "I called them", "Result of the call": "Interested", "What was said": "Wants a trial", "Next follow-up": inDays(0), "What to do then": "Send the trial sample" });
+    saved(await b.submit());
+    expect(await one("SELECT 1 FROM crm_leads WHERE company = 'Test Pipes' AND status = 'contacted'"), "The lead is not marked contacted");
+    await b.goto("/activities/tasks");
+    await b.click("Done");
+    await b.fill({ "What came of it": "Sent by courier" });
+    saved(await b.submit());
+    expect(await one("SELECT 1 FROM crm_activities WHERE kind = 'task' AND done_at IS NOT NULL AND outcome = 'Sent by courier'"), "The follow-up is not done");
+    await b.goto("/sales/leads");
+    await b.click("Test Pipes");
+    await b.click("Make a customer");
+    await b.fill({ "Start a deal for": "Black for pipes" });
+    saved(await b.submit());
+    expect(await one("SELECT 1 FROM crm_deals d JOIN parties p ON p.id = d.party_id JOIN crm_contacts c ON c.id = d.contact_id WHERE p.name = 'Test Pipes' AND c.name = 'Test Buyer'"), "No customer with its contact and deal");
+  });
   await step("Management: clears material from Quarantine", async () => {
     await b.goto("/store/quality");
     await b.clickInRow("TB-1", "Clear");

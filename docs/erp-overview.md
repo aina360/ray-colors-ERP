@@ -18,8 +18,9 @@ finished goods through **Work orders**, is tested by the **Lab**, and goes out t
                  v
   +--------------------------------------------------------------+
   |  WEB APP: one menu, the same for everyone                    |
-  |  Home | Store | Work orders | Lab | Sales | HR | Setup       |
-  |  (planned, not built: Purchase, Costing)                     |
+  |  Home | Store | Work orders | Lab | Sales | Sales Process    |
+  |  Activities | Masters | Integrations | HR | Setup            |
+  |  (not built: Purchase, Costing)                              |
   +--------------------------------------------------------------+
                  |
                  v
@@ -69,9 +70,9 @@ returnables). Stock in both still counts as yours.
 | 7 | **Layout**: dark side menu, white top bar, Home dashboard with charts | Done |
 | 8 | Deploy on one port: `render.yaml`, Dockerfile, VPS guide | Done |
 | 9 | **Lab, first part**: QC requests, allocation, operator's tests, final readings, report, and the links to Store and Sales (`lab-design.md`) | Done |
-| 10 | Lab, parts 2 to 7; Purchase, Costing; Sales: samples, courier, reports | Not built |
-
-Nothing from step 6 on is committed yet; the last commit is the Hostinger guide.
+| 10 | **HR & Payroll, first part**: attendance, advances, the salary run, approval and payment (`payroll-design.md`) | Done |
+| 11 | **CRM**: leads, deals, quotes, contacts, associates and follow-ups, moved from Zoho CRM, and the **supplier list** (`crm-design.md`) | Done |
+| 12 | Lab, parts 2 to 7; the rest of Purchase; Costing; Sales: samples, courier, reports | Not built |
 
 ## 5. The four changes made last
 
@@ -97,7 +98,11 @@ Nothing from step 6 on is committed yet; the last commit is the Hostinger guide.
 | **Home** | one page | Four figures, charts, "Waiting for you" (your own next jobs), latest movements |
 | **Store** | Stock, Goods inward, Customer returns, Quality, Transfers, Out and back, Corrections, Audits, Trace, Godowns, Movements, Reports, Opening balance | Everything about stock |
 | **Work orders** | one page | The work order sheet. Row menu: change, adjust, reserve, issue, record production, job card |
-| **Sales** | Sales orders, Dispatches, Gate, Parties | Orders and each dispatch, plan to gate |
+| **Sales** | Sales orders, Dispatches, Gate, Parties; Leads, Contacts, Accounts, Deals | Orders and each dispatch, plan to gate. Who may buy and what they need, for Sales and Management only |
+| **Sales Process** | Quotes | Prices given and their revisions. Sales and Management only |
+| **Activities** | Tasks, Meetings, Calls | What is to be done and all that was said. Sales and Management only |
+| **Masters** | Products, Vendors, Associates, Associates contact person | What is sold, who material is bought from, and who brings business |
+| **Integrations** | SalesInbox | Emails, once a mailbox is connected |
 | **Setup** | Items, Godowns, Washing categories, Job workers, People, Positions | The lists, and who may do what |
 
 A module with one screen is a plain link. One with several folds open under it in the side menu.
@@ -123,8 +128,8 @@ through the lot to the raw material and its supplier batch.
 
 ## 8. People and departments
 
-**Everyone sees the same menu and the same screens.** What differs is which buttons appear and what is
-waiting on Home. This is by design for now; hiding whole modules per department is not built.
+**Everyone sees the same menu and the same screens**, except the customer screens (leads, accounts, quotes, activities, associates) and HR & Payroll, which only their own people see.
+Otherwise what differs is which buttons appear and what is waiting on Home.
 
 | Sign-in | Position | Keeps | Does |
 |---|---|---|---|
@@ -157,7 +162,7 @@ Rules that cut across: an incharge enters stock only for the pools they keep; a 
 
 - HR & Payroll has its first part only (`payroll-design.md`): no loans, leave requests, letters, gratuity, PF or ESI
   files yet, and TDS is typed in.
-- Purchase and Costing are not built. Of the Lab, part 1 of 7 is built: no photos, correction trials, product standards,
+- Purchase is not built: only its vendors, in Masters. Nor is Costing, and no mailbox is connected to SalesInbox. Of the Lab, part 1 of 7 is built: no photos, correction trials, product standards,
   sample development, outside testing, calibration or KPIs yet (`lab-design.md`, section 6).
 - Sales has no prices on purpose (the invoice is made in Ray Colors' accounting software; only its number is
   entered here), and no samples, courier entries or sales reports yet.

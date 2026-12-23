@@ -165,6 +165,7 @@ export async function loadDemoData(url, demoPassword) {
     ["Demo Polymers", "24CCCCC2222C1Z7", "Gujarat", "Ahmedabad"], ["Demo Films", "24DDDDD3333D1Z8", "Gujarat", "Vapi"],
     ["Demo Pipes", "27EEEEE4444E1Z9", "Maharashtra", "Pune"],
   ]) party[name] = await insert("INSERT INTO parties (name, gstin, state, city) VALUES ($1, $2, $3, $4)", name, gstin, state, city);
+  await as("SALES", () => db.query("SELECT save_crm_associate(NULL, $1)", [JSON.stringify({ name: "Demo Agent", country: "Nepal", currency: "USD" })]));
   const fgAt = (lotNo) => val("SELECT s.location_id FROM stock_position s WHERE s.lot_no = $1 AND s.pool = 'FG' ORDER BY s.location_id LIMIT 1", lotNo);
   const blueLot = await val("SELECT lot_no FROM work_orders WHERE id = $1", blue);
   const [soBlue, soWhite, soBlack] = await as("SALES", async () => {

@@ -2,7 +2,7 @@
 import { Check, ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { modules, slug } from "../modules/registry";
+import { modules, slug, type Module } from "../modules/registry";
 import { act, getList, type Row } from "./lib";
 import { useMe } from "./shell";
 import { ActionForm, Button, Modal, type FormSpec } from "./ui";
@@ -14,7 +14,7 @@ export type ScreenProps = {
   open: (spec: FormSpec) => void;
   /** Saves at once, without a form: for a single tap such as Start. */
   run: (action: string, body: unknown, done: string) => void;
-  /** Opens another screen of this module, optionally on one record. */
+  /** Opens another screen, optionally on one record. It is looked for in this module first, then in the others. */
   go: (screen: string, record?: string) => void;
   record?: string;
 };
@@ -99,12 +99,20 @@ export function LoadState({ ready, failed, retry }: { ready: boolean; failed?: s
 
 /** The page every module is made of: one screen at a time, its lists, and forms that save and reload. */
 export function ModulePage({ code, screens }: { code: string; screens: Screen[] }) {
+  const { me } = useMe();
+  const at = usePathname().split("/")[2];
+  const mod = modules.find((m) => m.code === code)!;
+  const about = mod.screens!.find((s) => slug(s.name) === at) ?? mod.screens!.find((s) => !s.who || s.who(me)) ?? mod.screens![0]!;
+  if ((mod.who && !mod.who(me)) || (about.who && !about.who(me))) {
+    return <><PageHead title={about.name} trail={[mod.name]} /><p className="rounded-xl border border-line bg-panel px-4 py-10 text-center text-soft">This page is not for your position, {me.position_name}.</p></>;
+  }
+  return <ModuleScreen mod={mod} screen={screens.find((s) => s.name === about.name)!} about={about.about} />;
+}
+
+function ModuleScreen({ mod, screen, about }: { mod: Module; screen: Screen; about: string }) {
   const { reload } = useMe();
   const router = useRouter();
-  const at = usePathname().split("/")[2];
   const record = useSearchParams().get("record") ?? undefined;
-  const mod = modules.find((m) => m.code === code)!;
-  const screen = screens.find((s) => slug(s.name) === at) ?? screens[0]!;
   const { data, failed, load, ready } = useLists(screen.lists);
   const [spec, setSpec] = useState<FormSpec>();
   const [done, setDone] = useState<string>();
@@ -116,7 +124,11 @@ export function ModulePage({ code, screens }: { code: string; screens: Screen[] 
     return () => clearTimeout(t);
   }, [done]);
   const go = useCallback(
-    (name: string, rec?: string) => router.push(`${mod.href}/${slug(name)}${rec ? `?record=${encodeURIComponent(rec)}` : ""}`),
+    (name: string, rec?: string) => {
+      const has = (m: Module) => m.screens?.some((s) => s.name === name);
+      const to = has(mod) ? mod : (modules.find(has) ?? mod);
+      router.push(`${to.href}/${slug(name)}${rec ? `?record=${encodeURIComponent(rec)}` : ""}`);
+    },
     [router, mod],
   );
   const running = useRef(false);
@@ -137,7 +149,7 @@ export function ModulePage({ code, screens }: { code: string; screens: Screen[] 
 
   return (
     <>
-      <PageHead title={screen.name} trail={mod.screens!.length > 1 ? [mod.name, screen.name] : [mod.name]} about={mod.screens!.find((s) => s.name === screen.name)?.about} />
+      <PageHead title={screen.name} trail={screen.name === mod.name ? [mod.name] : [mod.name, screen.name]} about={about} />
       <LoadState ready={ready} failed={failed} retry={load} />
       {refused && <p role="alert" className="rounded-lg bg-bad-soft px-4 py-3 text-bad">{refused}</p>}
       {ready && <Component key={`${screen.name}|${record ?? ""}`} data={data} open={setSpec} run={run} go={go} record={record} />}

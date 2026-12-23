@@ -165,7 +165,7 @@ export type FormSpec = {
   danger?: boolean;
   wide?: boolean;
   /** A group of fields that can be repeated, for example the lines of a receipt. */
-  lines?: { name: string; fields: Field[] };
+  lines?: { name: string; fields: Field[]; /** The lines to start with, instead of one empty one. */ initial?: Values[] };
   /** Anything the plain fields cannot do. It reads and sets the same values. */
   extra?: (v: Values, set: (name: string, value: string) => void) => ReactNode;
   /** Turns the typed values into what the API expects. May throw an ApiError to explain a mistake. */
@@ -209,7 +209,7 @@ function FieldInput({ f, value, set }: { f: Field; value: string; set: (value: s
       <div data-field className="grid min-w-0 content-start gap-1">
         <label id={`${id}-caption`} htmlFor={id}>{caption}</label>
         {f.type === "select"
-          ? <Select id={id} labelledBy={`${id}-caption`} required value={value} options={f.options ?? []} onChange={set} />
+          ? <Select id={id} labelledBy={`${id}-caption`} required={!f.optional} value={value} options={f.options ?? []} onChange={set} />
           : <DateField id={id} required={!f.optional} value={value} onChange={set} />}
         {hint}
       </div>
@@ -240,7 +240,7 @@ function FieldInput({ f, value, set }: { f: Field; value: string; set: (value: s
 
 export function ActionForm({ spec, onClose, onDone }: { spec: FormSpec; onClose: () => void; onDone: (result: unknown) => void }) {
   const [values, setValues] = useState<Values>(() => blank(spec.fields));
-  const [lines, setLines] = useState<Values[]>(() => (spec.lines ? [blank(spec.lines.fields)] : []));
+  const [lines, setLines] = useState<Values[]>(() => (spec.lines ? (spec.lines.initial?.length ? spec.lines.initial.map((l) => ({ ...blank(spec.lines!.fields), ...l })) : [blank(spec.lines.fields)]) : []));
   const [error, setError] = useState<ApiError>();
   const [busy, setBusy] = useState(false);
   // A second click lands before the button is disabled; this stops it saving twice.

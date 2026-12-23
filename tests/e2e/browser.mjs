@@ -129,10 +129,18 @@ export async function openBrowser({ base, show = false, slow = 0, width = 1440, 
   const errors = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
-    if (d.id) pending.get(d.id)?.(d);
+    if (d.id) { pending.get(d.id)?.(d); pending.delete(d.id); }
     else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text);
   };
+  // When the browser goes, whoever still waits for an answer is told. Browser.close is often one of them.
+  let gone = false;
+  ws.onclose = () => {
+    gone = true;
+    for (const answer of pending.values()) answer({ error: { message: "the browser closed" } });
+    pending.clear();
+  };
   const send = (method, params = {}) => new Promise((resolve, reject) => {
+    if (gone) return reject(new Error(`${method}: the browser closed`));
     pending.set(++id, (d) => (d.error ? reject(new Error(`${method}: ${d.error.message}`)) : resolve(d.result)));
     ws.send(JSON.stringify({ id, method, params }));
   });

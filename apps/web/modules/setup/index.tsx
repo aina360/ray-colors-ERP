@@ -73,34 +73,36 @@ function JobWorkers({ data, open }: ScreenProps) {
   );
 }
 
-function Items({ data, open }: ScreenProps) {
+/** Every item, or for Masters only the products: the finished goods. */
+function ItemList({ data, open, products }: ScreenProps & { products?: boolean }) {
   const { me } = useMe();
-  const [items, find] = useFind(data["all-items"]!, ["item_code", "item_name"], "Find an item");
+  const what = products ? "product" : "item", all = data["all-items"]!.filter((i) => !products || i.item_type === "FG");
+  const [items, find] = useFind(all, ["item_code", "item_name"], products ? "Find a product" : "Find an item");
   const add = () =>
     open({
-      title: "New item", action: "core/add-item", button: "Add", done: "Item added",
+      title: `New ${what}`, action: "core/add-item", button: "Add", done: products ? "Product added" : "Item added",
       fields: [
-        { name: "code", label: "Item code" }, { name: "name", label: "Name" },
-        { name: "type", label: "Type", type: "select", options: Object.entries(types).map(([value, label]) => ({ value, label })) },
+        { name: "code", label: products ? "Product code" : "Item code" }, { name: "name", label: "Name" },
+        ...(products ? [] : [{ name: "type", label: "Type", type: "select" as const, options: Object.entries(types).map(([value, label]) => ({ value, label })) }]),
         { name: "packKg", label: "Standard pack, kg per bag", type: "kg", hint: "This cannot be changed later, because bag counts depend on it." },
         ...levels(),
       ],
-      body: (v) => v,
+      body: (v) => (products ? { ...v, type: "FG" } : v),
     });
   const edit = (i: Row) =>
     open({
       title: `Change ${i.item_code}`, action: "core/edit-item", button: "Save", done: "Item saved",
       fields: [{ name: "name", label: "Name", initial: i.item_name }, ...levels(i), inUse(i)], body: (v) => ({ ...onOff(v), id: i.id }),
     });
-  useStart({ item: me.is_head && add });
+  useStart({ [what]: me.is_head && add });
   return (
-    <Panel action={<>{find}{me.is_head && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New item</Button>}</>}>
-      <Table head={["Code", "Name", "Type", { n: "Standard pack" }, { n: "Minimum" }, { n: "Reorder qty" }, ""]} empty={data["all-items"]!.length ? "Nothing matches." : "No items yet."}>
+    <Panel action={<>{find}{me.is_head && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New {what}</Button>}</>}>
+      <Table head={["Code", "Name", ...(products ? [] : ["Type"]), { n: "Standard pack" }, { n: "Minimum" }, { n: "Reorder qty" }, ""]} empty={all.length ? "Nothing matches." : `No ${what}s yet.`}>
         {items.map((i) => (
           <tr key={i.id}>
             <td className="font-medium whitespace-nowrap">{i.item_code}</td>
             <td>{i.item_name}<Off r={i} /></td>
-            <td>{types[i.item_type]}</td>
+            {!products && <td>{types[i.item_type]}</td>}
             <td className="num">{kg(i.standard_pack_kg)} kg</td>
             <td className="num">{isZero(i.min_level_kg) ? <span className="text-soft">None</span> : `${kg(i.min_level_kg)} kg`}</td>
             <td className="num">{isZero(i.reorder_kg) ? "" : `${kg(i.reorder_kg)} kg`}</td>
@@ -111,6 +113,9 @@ function Items({ data, open }: ScreenProps) {
     </Panel>
   );
 }
+
+const Items = (props: ScreenProps) => <ItemList {...props} />;
+export const Products = (props: ScreenProps) => <ItemList {...props} products />;
 
 function Godowns({ data, open }: ScreenProps) {
   const { me } = useMe();

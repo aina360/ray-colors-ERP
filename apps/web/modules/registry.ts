@@ -1,7 +1,7 @@
 // Every module of the ERP, in the order the build guide plans them. When a module is built, give it
 // an href and its screens, and it appears in the side menu on its own.
 import {
-  ArrowLeftRight, Boxes, ChartColumn, ClipboardCheck, ClipboardList, FileText, FlaskConical, History, IdCard, Layers, PackagePlus, PackageSearch,
+  ArrowLeftRight, Boxes, Building2, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Contact, FileText, FlaskConical, Handshake, History, IdCard, Layers, Mail, Network, Package, PackagePlus, PackageSearch, PhoneCall, Plug, Target,
   DoorOpen, Droplets, Factory, HandCoins, IndianRupee, ListOrdered, Scale, Settings, ShoppingCart, SlidersHorizontal, Timer, Truck, Undo2, Users, Warehouse, type LucideIcon,
 } from "lucide-react";
 import { isOneOf, keeps, type Person } from "../shared/lib";
@@ -28,7 +28,7 @@ const head = (p: Person) => p.is_head;
 const manages = (p: Person) => p.is_management;
 const keepsAny = (p: Person) => p.is_head || p.pools_handled.length > 0;
 const makes = (p: Person) => ["FG", "WASHING", "REUSABLE", "OFF_BATCH", "REJECTION", "SCRAP"].some((pool) => keeps(p, pool));
-const sells = (p: Person) => isOneOf(p, "SALES_HEAD", "SALES");
+export const sells = (p: Person) => isOneOf(p, "SALES_HEAD", "SALES");
 /** Who may enter the invoice number, by Ray Colors' own rule. The database's invoice_dispatch says the same. */
 export const invoices = (p: Person) => isOneOf(p, "ACCOUNTS", "DISPATCH", "SALES_HEAD", "SALES");
 /** Security, and the Dispatch Incharge at a unit without a guard. */
@@ -44,6 +44,8 @@ export const asksPurchaseQc = (p: Person) => isOneOf(p, "PURCHASE", "RM_HEAD", "
 export const runsHr = (p: Person) => isOneOf(p, "HR");
 export const seesPay = (p: Person) => isOneOf(p, "HR", "ACCOUNTS");
 export const paysSalaries = (p: Person) => isOneOf(p, "ACCOUNTS");
+
+export const buys = (p: Person) => isOneOf(p, "PURCHASE", "RM_HEAD");
 
 export const modules: Module[] = [
   {
@@ -121,7 +123,49 @@ export const modules: Module[] = [
         adds: [{ label: "Let a vehicle out", about: "Choose the invoiced vehicle, then Let out.", who: (p) => guards(p, false) }] },
       { name: "Parties", group: "", icon: Users, about: "Customers. Sales adds and changes these.",
         adds: [{ label: "New party", about: "A customer, with GSTIN and state.", who: sells, start: "party" }] },
+      { name: "Leads", group: "Customers", icon: Target, about: "Everyone who may become a customer, from exhibitions, calls and enquiries.", who: sells,
+        adds: [{ label: "New lead", about: "A company that may buy.", who: sells, start: "lead" }] },
+      { name: "Contacts", group: "Customers", icon: Contact, about: "The people at each account.", who: sells,
+        adds: [{ label: "New contact", about: "A person at an account.", who: sells, start: "contact" }] },
+      { name: "Accounts", group: "Customers", icon: Building2, about: "Each customer with their people, deals, quotes and full history. They are the same customers as in Parties.", who: sells },
+      { name: "Deals", group: "Customers", icon: Handshake, about: "What each customer needs, from inquiry to R&D, trial sample, quotation, and won or lost.", who: sells,
+        adds: [{ label: "New deal", about: "What an existing customer needs.", who: sells, start: "deal" }] },
     ],
+  },
+  {
+    code: "sales-process", name: "Sales Process", icon: FileText, href: "/sales-process", who: sells, about: "Quotes and their revisions. Only Sales and Management see it.",
+    screens: [
+      { name: "Quotes", group: "", icon: FileText, about: "Prices given to customers, with every revision: draft, sent, negotiation, and won or lost.",
+        adds: [{ label: "New quote", about: "Products and rates for a customer.", who: sells, start: "quote" }] },
+    ],
+  },
+  {
+    code: "activities", name: "Activities", icon: CalendarClock, href: "/activities", waiting: "crm/crm-waiting", who: sells, about: "Tasks, meetings and calls with leads and customers. Only Sales and Management see it.",
+    screens: [
+      { name: "Tasks", group: "", icon: ClipboardCheck, about: "What was promised and by when, the oldest first.", waiting: { key: "due", who: () => true },
+        adds: [{ label: "New task", about: "Something to do for a lead or an account, by a date.", who: sells, start: "task" }] },
+      { name: "Meetings", group: "", icon: Users, about: "Meetings and visits that were held, and what was said.",
+        adds: [{ label: "New meeting", about: "A meeting or visit that was held.", who: sells, start: "meeting" }] },
+      { name: "Calls", group: "", icon: PhoneCall, about: "Every call made, received or missed, the latest first.",
+        adds: [{ label: "New call", about: "What was said, and what to do next.", who: sells, start: "call" }] },
+    ],
+  },
+  {
+    code: "masters", name: "Masters", icon: Layers, href: "/masters", about: "Products, vendors and associates.",
+    screens: [
+      { name: "Products", group: "", icon: Package, about: "The finished goods that are sold. They are the same as in Setup, Items. A head can add or change these.",
+        adds: [{ label: "New product", about: "A finished product that is sold.", who: head, start: "product" }] },
+      { name: "Vendors", group: "", icon: Factory, about: "Who material is bought from. Purchase and the RM Store Head add and change these.",
+        adds: [{ label: "New vendor", about: "With GSTIN, address and contact.", who: buys, start: "vendor" }] },
+      { name: "Associates", group: "", icon: Network, about: "The agents and partners who bring business.", who: sells,
+        adds: [{ label: "New associate", about: "An agent or a partner.", who: sells, start: "associate" }] },
+      { name: "Associates contact person", group: "", icon: Contact, about: "The people at each associate.", who: sells,
+        adds: [{ label: "New contact person", about: "A person at an associate.", who: sells, start: "person" }] },
+    ],
+  },
+  {
+    code: "integrations", name: "Integrations", icon: Plug, href: "/integrations", who: sells, about: "Other services the ERP works with. Only Sales and Management see it.",
+    screens: [{ name: "SalesInbox", group: "", icon: Mail, about: "The emails of leads, contacts and accounts." }],
   },
   {
     code: "hr", name: "HR & Payroll", icon: Users, href: "/hr", waiting: "hr/pay-waiting", who: seesPay, about: "Attendance, advances, salaries, approval and payment. Only Management, HR and Accounts see it.",
@@ -136,7 +180,7 @@ export const modules: Module[] = [
       { name: "Salary rules", group: "Set up", icon: SlidersHorizontal, about: "The companies and the PF, ESI and professional tax figures. Only Management changes these.", who: runsHr },
     ],
   },
-  { code: "purchase", name: "Purchase", icon: PackagePlus, about: "Indents and supplier orders. Reads free and reserved stock from Store." },
+  { code: "purchase", name: "Purchase", icon: PackagePlus, about: "Indents and supplier orders. The vendors are in Masters." },
   { code: "costing", name: "Costing", icon: ChartColumn, about: "Actual against standard cost. Reads the cost carried by every issue." },
   {
     code: "setup", name: "Setup", about: "Items, godowns and bays, people and what each position may do.", icon: Settings, href: "/setup",

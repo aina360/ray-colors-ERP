@@ -174,7 +174,7 @@ await step("Others see no payroll, on the menu or by its address", "prod.head", 
   const menu = await b.text("aside");
   expect(!menu.includes("HR & Payroll"), "HR & Payroll is in the menu");
   await b.goto("/hr/salaries");
-  await says("Salaries is not for");
+  await says("This page is not for your position");
 });
 
 await step("On a phone the attendance sheet fits", "hr.office", async () => {
