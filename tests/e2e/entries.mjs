@@ -312,6 +312,61 @@ async function management(b, as, step) {
     saved(await b.submit());
     expect(await one("SELECT 1 FROM crm_deals d JOIN parties p ON p.id = d.party_id JOIN crm_contacts c ON c.id = d.contact_id WHERE p.name = 'Test Pipes' AND c.name = 'Test Buyer'"), "No customer with its contact and deal");
   });
+  await step("Management: moves a deal on the board, by dragging it", async () => {
+    await b.goto("/sales/deals");
+    await b.click("Board");
+    await b.js(`
+      const lane = (name) => document.querySelector('main section[aria-label="' + name + '"]'), data = new DataTransfer();
+      const fire = (e, type) => e.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+      const card = [...lane("Inquiry received").querySelectorAll("li")].find((c) => $.words(c).includes("Test White"));
+      if (!card?.draggable) throw new Error("The card cannot be dragged");
+      fire(card, "dragstart"); await $.sleep(50); fire(lane("R&D"), "dragover"); await $.sleep(50); fire(lane("R&D"), "drop");`);
+    await b.until(`return !!$.dialog()`, "the form to move it");
+    saved(await b.submit());
+    expect(await one("SELECT 1 FROM crm_deals WHERE title = 'Test White' AND stage = 'rnd'"), "It is not at R&D");
+    await b.until(`return $.words(document.querySelector('main section[aria-label="R&D"]')).includes("Test White")`, "the card in its new lane");
+    await b.goto("/sales/deals");
+    expect(await b.js(`return $.button("Board").ariaPressed === "true"`), "The board is not remembered");
+    await b.click("List");
+  });
+  await step("Management: filters leads, orders them, and finds the list as it was after opening one", async () => {
+    await b.goto("/sales/leads");
+    await b.click("Filters");
+    await b.click("Hot");
+    await b.js(`$.popover().hidePopover()`);
+    const only = async () => { const t = await b.text("main table"); expect(t.includes("Test Pipes") && !t.includes("Test Fair Visitor"), "The filter does not hold"); };
+    await only();
+    await b.click("Test Pipes");
+    await b.click("All leads");
+    await b.until(`return !!document.querySelector("main table")`, "the list");
+    await only();
+    await b.click("Clear all");
+    await b.click("Sort");
+    await b.click("Company, A to Z");
+    await b.js(`$.popover().hidePopover()`);
+    const first = await b.js(`return [...document.querySelectorAll("main tbody tr td:first-child button")].map((e) => $.words(e))`);
+    same(first, [...first].sort((x, y) => x.localeCompare(y, "en", { sensitivity: "base", numeric: true })), "The order");
+    expect(first.length > 1, "The filter was not cleared");
+  });
+  await step("Management: the calendar shows today's meeting", async () => {
+    await b.goto("/activities/calendar");
+    const text = await b.text();
+    expect(text.includes("Met at their plant"), "The meeting is not on its day");
+    await b.click("Meetings", { within: "main" });
+    expect(!(await b.text()).includes("Met at their plant"), "Leaving meetings out does nothing");
+  });
+  await step("On a phone the lists, boards and calendar fit", async () => {
+    await b.viewport(390, 844, true);
+    try {
+      for (const [at, tap] of [["/activities/tasks"], ["/activities/tasks", "Board"], ["/sales/leads"], ["/sales/leads", "New lead"], ["/activities/calendar"], ["/sales-process/quotes"]]) {
+        await b.goto(at);
+        if (tap) await b.click(tap);
+        const over = await b.js(`return ($.dialog() ?? document.documentElement).scrollWidth - 390`);
+        if (tap === "Board") await b.click("List");
+        expect(over <= 0, `${at} ${tap ?? ""} is ${over} px too wide`);
+      }
+    } finally { await b.closeForm(); await b.viewport(); }
+  });
   await step("Management: clears material from Quarantine", async () => {
     await b.goto("/store/quality");
     await b.clickInRow("TB-1", "Clear");

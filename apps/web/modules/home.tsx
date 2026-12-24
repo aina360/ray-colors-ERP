@@ -85,7 +85,7 @@ export function Home() {
   const { data, failed, load, ready } = useLists(lists);
   return (
     <>
-      <PageHead title="Home" trail={["Dashboard"]} />
+      <PageHead title="Home" />
       <LoadState ready={ready} failed={failed} retry={load} />
       {ready && <Overview me={me} data={data} />}
     </>

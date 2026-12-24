@@ -17,6 +17,7 @@ The database refuses the rest, whatever they open. In the database and the API t
 | Sales: Documents | Files, on their own or about an account, lead, deal or campaign, and also shown on that record. PDF, pictures, Office files, CSV, text and ZIP, up to 20 MB each |
 | Activities: Tasks | What was promised and by when, open and done. The number in the menu is your own, due today or late |
 | Activities: Meetings, Calls | Every one of them, across everyone. Notes are in the history of the record they are about |
+| Activities: Calendar | Tasks on the day they are due, meetings and calls on the day they were held. A month or a week; choose a day to read it |
 | Masters: Products | The finished goods of Setup, Items |
 | Masters: Vendors | The suppliers. Purchase and the RM Store Head change them |
 | Masters: Associates, Associates contact person | The agents and partners who bring business, and their people |
@@ -28,6 +29,19 @@ The database refuses the rest, whatever they open. In the database and the API t
 - Documents are kept inside the database, so its nightly copy holds them too. Whoever added one, the Sales Head or Management can change
   or remove it. Removing hides it. A PDF or a picture opens in the browser; any other file is only downloaded.
 - Calls are typed in. Zoho logged them from the phone by itself; the ERP does not do that yet.
+
+## How the lists look
+
+The layout follows Aina CRM, in Ray Colors' own colours. Every list of Sales, Sales Process, Activities and Masters is made by
+`Listing` in `apps/web/modules/crm/listing.tsx`: tabs with counts, a search, filters, an order, the columns to show, and chips such as
+My leads and Late follow-up. A list keeps what was chosen until the page is reloaded; list or board, and the columns, are remembered on that computer.
+
+- **Board:** Leads by status, Deals and Quotes by stage, Tasks by when they are due, Calls by direction, Meetings by age. Dragging a
+  Lead, a Deal, a Quote or a Task opens the same form as its button, so a note or a reason is still asked for and nothing moves by accident.
+- Tasks are only open or done here. The board's Late, Today and Coming come from the date, so a task can only be dragged to Done.
+- **Cards:** Accounts, Contacts and Campaigns have cards instead of a board.
+- A new record opens as a page of its own. `page` on a form does that, `more` keeps a field behind "Add full details".
+- Not taken over from Aina CRM: importing, exporting and changing many rows at once.
 
 ## What came from Zoho, and where it went
 
@@ -61,9 +75,9 @@ and can read those records but not change them. Store, Sales orders, Parties and
 - A record whose customer is no longer in Zoho has it written by name.
 - **Empty in Zoho, so not built:** Purchase Orders, Invoices, Cases, Price Books, Solutions.
 - Campaigns was empty in Zoho too. It is here because Ray Colors asked for it, and starts empty.
-- **Not readable from outside Zoho, so not counted:** Documents and SalesInbox. Files from Zoho are downloaded there and added to Sales → Documents by hand. Services, Projects and Voice of the
+- **Not readable from outside Zoho, so not counted:** Documents and SalesInbox. Files from Zoho are downloaded there and brought in with `import-zoho-files.mjs` (below). Services, Projects and Voice of the
   Customer are in Zoho's menu but not among the modules it gives out.
-- Not brought over: the attached files themselves and emails, which Zoho does not give out this way.
+- Not brought over by this import: emails, and the attached files themselves. Zoho's connector lists the files but spoils their contents.
 
 ## Running the import
 
@@ -77,6 +91,17 @@ filled, so it is safe to run again, but a later change in Zoho is not picked up.
 keeps what it says, and Zoho fills its blanks.
 
 **The export holds customers' names and phone numbers. Never commit it.** On this computer it is in `private-data/`, which git ignores.
+
+### The files
+
+```
+node packages/db/scripts/import-zoho-files.mjs <folder> --check
+node packages/db/scripts/import-zoho-files.mjs <folder>
+```
+
+The folder holds files downloaded from Zoho by hand, unzipped. One that was attached to a record is known by its name and size and goes on that record.
+Any other becomes a general document that all of Sales sees, unless it is in a folder named `Darteno` or `Ray Nano`: those only Management sees.
+It is safe to run again, and it lists the attached files that are still missing.
 
 ## Where it lives
 

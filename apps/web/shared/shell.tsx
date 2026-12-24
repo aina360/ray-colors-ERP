@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { modules, slug } from "../modules/registry";
-import { act, getList, signedOut, type Person, type Row } from "./lib";
+import { act, getList, initials, signedOut, type Person, type Row } from "./lib";
 import { Logo, Mark } from "./mark";
 import { mayEnter, NewEntry, NewEntryButton } from "./new-entry";
 import { Notifications } from "./notifications";
@@ -16,7 +16,6 @@ const Me = createContext<{ me: Person; reload: () => void; newEntry?: () => void
 export const useMe = () => useContext(Me)!;
 
 const built = modules.filter((m) => m.href);
-const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 async function signOut() {
   await act("auth/sign-out", {}).catch(() => {});
@@ -267,8 +266,8 @@ function Nav({ me, counts, path, onFinder }: { me: Person; counts: Record<string
                       const n = sc.waiting?.who(me) && counts[m.code]?.[sc.waiting.key];
                       return (
                         <Link key={sc.name} href={`${m.href}/${slug(sc.name)}`} aria-current={here ? "page" : undefined}
-                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[0.9375rem] transition-colors ${here ? "bg-white/15 font-semibold text-white" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
-                          <sc.icon size={16} aria-hidden className={here ? "text-sun" : ""} />{sc.name}{badge(Number(n))}
+                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[0.9375rem] transition-colors ${here ? "bg-white font-semibold text-rail" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
+                          <sc.icon size={16} aria-hidden className={here ? "text-brand" : ""} />{sc.name}{badge(Number(n))}
                         </Link>
                       );
                     })}

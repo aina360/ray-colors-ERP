@@ -21,13 +21,6 @@ export const OURS = "Ray Colors";
 export const isOurs = (r: Row) => r.business === OURS;
 export const Whose = ({ r, several = true }: { r: Row; several?: boolean }) => (several && !isOurs(r) ? <Badge>{r.business}</Badge> : null);
 export const Kept = ({ r, what }: { r: Row; what: string }) => (isOurs(r) ? null : <p className="border-t border-line px-4 py-3 text-xs text-soft">This is {r.business}&apos;s {what}, kept as it was in Zoho. Only Management sees it.</p>);
-/** Tabs for the business, only when there is more than one to choose from; and whether to name it on each row. */
-export function useBusiness(rows: Row[]) {
-  const [business, set] = useState("all");
-  const all = [...new Set(rows.map((r) => r.business as string))].sort((a, b) => Number(b === OURS) - Number(a === OURS) || a.localeCompare(b));
-  const tabs = all.length > 1 && <Tabs label="Business" value={business} set={set} items={[{ value: "all", label: "All businesses", n: rows.length }, ...all.map((b) => ({ value: b, label: b, n: rows.filter((r) => r.business === b).length }))]} />;
-  return [rows.filter((r) => business === "all" || r.business === business), tabs, all.some((b) => b !== OURS)] as const;
-}
 /** The words the other businesses use for a step, where they differ from ours. */
 export const leadStatus = (l: Row) => ({ ...LEAD[l.status]!, ...(l.status_name && l.status !== "won" ? { label: l.status_name as string } : {}) });
 export const dealStage = (d: Row) => ({ ...STAGES[d.stage]!, ...(d.stage_name ? { label: d.stage_name as string } : {}) });
@@ -52,16 +45,13 @@ export function useSome<T>(rows: T[], step = 50): [T[], ReactNode] {
   return [rows.slice(0, n), more];
 }
 
+/** One button of a row of joined ones. */
+export const seg = (on: boolean) => `flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors ${on ? "bg-panel text-ink shadow-[0_1px_3px_rgb(35_20_54/0.16)]" : "text-soft hover:text-ink"}`;
 /** One choice out of a few, with how many there are of each. */
 export function Tabs({ label, value, set, items }: { label: string; value: string; set: (v: string) => void; items: { value: string; label: string; n: number }[] }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {items.map((i) => (
-        <button key={i.value} type="button" aria-pressed={value === i.value} onClick={() => set(i.value)}
-          className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${value === i.value ? "border-brand bg-brand-soft text-brand-deep" : "border-line bg-panel text-soft hover:text-ink"}`}>
-          {i.label} <span className="ml-1 font-semibold tabular-nums">{i.n}</span>
-        </button>
-      ))}
+    <div role="group" aria-label={label} className="no-scrollbar flex w-fit max-w-full overflow-x-auto rounded-xl border border-line bg-line/40 p-1">
+      {items.map((i) => <button key={i.value} type="button" aria-pressed={value === i.value} onClick={() => set(i.value)} className={seg(value === i.value)}>{i.label} <span className="font-normal tabular-nums">({i.n})</span></button>)}
     </div>
   );
 }
@@ -73,9 +63,9 @@ export const Next = ({ on }: { on: string | null }) => (on ? <span className={`w
 export const logForm = (on: On): FormSpec => ({
   title: `Log a call or a note: ${on.name}`, wide: true, extra: () => null, action: "crm/log", button: "Save", done: "Saved",
   fields: [
-    { name: "kind", label: "What it was", type: "select", options: [{ value: "out", label: "I called them" }, { value: "in", label: "They called" }, { value: "missed", label: "Missed call" }, { value: "meeting", label: "Meeting or visit" }, { value: "note", label: "Only a note" }] },
+    { name: "kind", label: "What it was", type: "choice", options: [{ value: "out", label: "I called them" }, { value: "in", label: "They called" }, { value: "missed", label: "Missed call" }, { value: "meeting", label: "Meeting or visit" }, { value: "note", label: "Only a note" }] },
     { name: "outcome", label: "Result of the call", type: "select", optional: true, options: choices(["Interested", "Not interested", "No answer", "Asked for more", "Asked to call back"], "–") },
-    { name: "nextOn", label: "Next follow-up", type: "date", optional: true, hint: "It comes up on Tasks." },
+    { name: "nextOn", label: "Next follow-up", type: "date", soon: true, optional: true, hint: "It comes up on Tasks." },
     { name: "body", label: "What was said", type: "note" },
     { name: "next", label: "What to do then", optional: true, hint: "For example Send the trial sample." },
   ],
@@ -84,7 +74,7 @@ export const logForm = (on: On): FormSpec => ({
 export const followUpForm = (on: On, owners: Row[], me: string): FormSpec => ({
   title: `Set a follow-up: ${on.name}`, action: "crm/follow-up", button: "Set", done: "Follow-up set",
   fields: [
-    { name: "subject", label: "What to do", initial: "Call them" }, { name: "dueOn", label: "By", type: "date", initial: today() },
+    { name: "subject", label: "What to do", initial: "Call them" }, { name: "dueOn", label: "By", type: "date", soon: true, initial: today() },
     { name: "ownerId", label: "Who", type: "select", options: people(owners), initial: ownerOr(owners, me) },
   ],
   body: (v) => ({ ...v, on: on.kind, id: on.id }),
@@ -108,7 +98,7 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 }
 
 const ICON: Record<string, LucideIcon> = { note: StickyNote, meeting: Users, task: CalendarClock, change: Shuffle, call: PhoneCall, in: PhoneIncoming, out: PhoneOutgoing, missed: PhoneMissed };
-const length = (s: number) => (s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60 ? `${s % 60} sec` : ""}`.trim());
+export const length = (s: number) => (s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60 ? `${s % 60} sec` : ""}`.trim());
 const CALL: Record<string, string> = { in: "Incoming call", out: "Outgoing call", missed: "Missed call" };
 
 export function Entry({ a, about, onDone }: { a: Row; about?: ReactNode; onDone?: () => void }) {
@@ -136,7 +126,7 @@ export function Entry({ a, about, onDone }: { a: Row; about?: ReactNode; onDone?
   );
 }
 /** A time, with its year when it is not this one. */
-const When = ({ v }: { v: string }) => <span className="whitespace-nowrap">{v.slice(0, 4) === today().slice(0, 4) ? "" : `${v.slice(0, 4)} · `}{time(v)}</span>;
+export const When = ({ v }: { v: string }) => <span className="whitespace-nowrap">{v.slice(0, 4) === today().slice(0, 4) ? "" : `${v.slice(0, 4)} · `}{time(v)}</span>;
 
 /** Everything that happened with one record, and the buttons to add to it. It loads again whenever the screen does. */
 export function History({ on, props, people: owners = [], readOnly }: { on: On; props: ScreenProps; people?: Row[]; readOnly?: boolean }) {

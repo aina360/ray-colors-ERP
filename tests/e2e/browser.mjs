@@ -51,7 +51,7 @@ window.__e2e = {
   },
   field(label, root) {
     root = root ?? this.dialog() ?? document;
-    const all = "input, textarea, [data-select]";
+    const all = "input, textarea, [data-select], [data-choice]";
     const byAria = [...root.querySelectorAll(all)].find((e) => e.ariaLabel && e.ariaLabel.startsWith(label));
     if (byAria) return byAria;
     const l = [...root.querySelectorAll("label, fieldset, [data-field]")].find((x) => {
@@ -73,11 +73,20 @@ window.__e2e = {
   /** The choices of a dropdown in the open form, named by its label. */
   async options(label, root) {
     const e = this.field(label, root);
+    if (e.matches("[data-choice]")) return [...e.querySelectorAll("[data-value]")].map((o) => ({ value: o.dataset.value, text: this.words(o) }));
     const found = (await this.open(e)).map((o) => ({ value: o.dataset.value, text: this.words(o) }));
     this.close(e);
     return found;
   },
   async put(e, v) {
+    if (e.matches("[data-choice]")) {
+      const all = [...e.querySelectorAll("[data-value]")];
+      const o = all.find((o) => o.dataset.value === v) ?? all.find((o) => this.words(o) === v) ?? all.find((o) => this.words(o).includes(v));
+      if (!o) throw new Error("No choice '" + v + "' in " + all.map((o) => this.words(o)).join(" / "));
+      o.querySelector("input").click();
+      await this.sleep(30);
+      return;
+    }
     if (e.matches("[data-select]")) {
       const all = await this.open(e);
       const o = all.find((o) => o.dataset.value === v) ?? all.find((o) => this.words(o) === v) ?? all.find((o) => this.words(o).includes(v));

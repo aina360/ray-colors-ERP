@@ -1,14 +1,14 @@
 "use client";
 // What Ray Colors does to be found: exhibitions, mailings, visits. A lead belongs to the campaign its form names.
-import { Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { Megaphone, Pencil, Plus } from "lucide-react";
 import { day, wholeRupees, type Row } from "../../shared/lib";
 import { useStart, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
 import { Badge, Button, Panel, Table, useFind } from "../../shared/ui";
-import { Back, choices, Facts, isOurs, leadStatus, ownerOr, people, Phone, Tabs, useSome } from "./common";
+import { Back, choices, Facts, isOurs, leadStatus, ownerOr, people, Phone, useSome } from "./common";
 import { DocumentsOf } from "./documents";
 import { useLeadForm } from "./leads";
+import { by, Card, Listing, Name, Owner } from "./listing";
 
 const STATUS: Record<string, { label: string; tone: "plain" | "good" | "warn" | "bad" }> = {
   planned: { label: "Planned", tone: "plain" }, active: { label: "Running", tone: "warn" }, done: { label: "Finished", tone: "good" }, cancelled: { label: "Cancelled", tone: "bad" },
@@ -21,17 +21,13 @@ const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase
 export function Campaigns(props: ScreenProps) {
   const { data, open, go, record } = props;
   const { me } = useMe();
-  const [status, setStatus] = useState("all");
   const all = data.campaigns!, owners = data["crm-people"]!;
-  const [found, find] = useFind(all.filter((c) => status === "all" || c.status === status), ["name", "type", "place", "details", "owner"], "Find a campaign");
-  const [rows, more] = useSome(found);
-
   const form = (c?: Row, start: { name?: string; type?: string } = {}) => open({
-    title: c ? `Change ${c.name}` : "New campaign", wide: true, extra: () => null, action: "crm/save-campaign", button: "Save", done: c ? "Campaign saved" : "Campaign added",
+    title: c ? `Change ${c.name}` : "New campaign", page: { back: c ? "the campaign" : "campaigns", icon: Megaphone }, action: "crm/save-campaign", button: "Save", done: c ? "Campaign saved" : "Campaign added",
     fields: [
       { name: "name", label: "Name", initial: c?.name ?? start.name ?? "", hint: "For example Plastindia 2026." },
       { name: "type", label: "Type", type: "select", initial: c?.type ?? start.type ?? "Exhibition", options: choices(TYPES).slice(1) },
-      { name: "status", label: "Status", type: "select", initial: c?.status ?? "planned", options: Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label })) },
+      { name: "status", label: "Status", type: "choice", initial: c?.status ?? "planned", options: Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label })) },
       { name: "startsOn", label: "Starts", type: "date", optional: true, initial: c?.starts_on ?? "" }, { name: "endsOn", label: "Ends", type: "date", optional: true, initial: c?.ends_on ?? "" },
       { name: "place", label: "Place", optional: true, initial: c?.place ?? "" },
       { name: "budget", label: "Budget, ₹", type: "kg", optional: true, initial: plain(c?.budget) }, { name: "spent", label: "Spent, ₹", type: "kg", optional: true, initial: plain(c?.spent) },
@@ -57,23 +53,18 @@ export function Campaigns(props: ScreenProps) {
           </ul>
         </Panel>
       )}
-      <Panel note={<Tabs label="Status" value={status} set={setStatus} items={[{ value: "all", label: "All", n: all.length }, ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label, n: all.filter((c) => c.status === value).length }))]} />}
-        action={<>{find}<Button tone="main" onClick={() => form()}><Plus size={16} aria-hidden />New campaign</Button></>}>
-        <Table head={["Campaign", "When", "Status", { n: "Leads" }, { n: "Spoken to" }, { n: "Customers" }, { n: "Spent" }, { n: "Cost per lead" }, "Owner"]} empty={all.length ? "Nothing matches." : "No campaigns yet."}>
-          {rows.map((c) => (
-            <tr key={c.id}>
-              <td className="min-w-48"><button type="button" className="text-left font-medium hover:text-brand hover:underline" onClick={() => go("Campaigns", c.id)}>{c.name}</button><span className="block text-xs text-soft">{[c.type, c.place].filter(Boolean).join(" · ")}</span></td>
-              <td className="whitespace-nowrap">{dates(c)}</td>
-              <td><Badge tone={STATUS[c.status]!.tone}>{STATUS[c.status]!.label}</Badge></td>
-              <td className="num">{c.leads}</td><td className="num">{c.spoken}</td><td className="num">{c.won}</td>
-              <td className="num">{c.spent ? wholeRupees(c.spent) : "–"}{c.budget && <span className="block text-xs text-soft">of {wholeRupees(c.budget)}</span>}</td>
-              <td className="num">{c.per_lead ? wholeRupees(c.per_lead) : "–"}</td>
-              <td className="whitespace-nowrap">{c.owner}</td>
-            </tr>
-          ))}
-        </Table>
-        {more}
-      </Panel>
+      <Listing id="campaigns" noun="campaigns" rows={all} search={{ label: "Search campaign or place", in: ["name", "type", "place", "details", "owner"] }}
+        tabs={[{ value: "all", label: "All", is: () => true }, ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label, is: (c: Row) => c.status === value }))]} groups={[{ label: "Type", of: (c) => c.type }, { label: "Owner", of: (c) => c.owner }]}
+        orders={[{ label: "Newest first" }, { label: "Most leads", by: by("leads", -1, true) }, { label: "Cost per lead, lowest", by: by("per_lead", 1, true) }, { label: "Name, A to Z", by: by("name") }]}
+        columns={[
+          { label: "Campaign", td: "min-w-48", cell: (c) => <><Name onClick={() => go("Campaigns", c.id)}>{c.name}</Name><span className="block text-xs text-soft">{[c.type, c.place].filter(Boolean).join(" · ")}</span></> },
+          { label: "When", td: "whitespace-nowrap", cell: dates }, { label: "Status", cell: (c) => <Badge tone={STATUS[c.status]!.tone}>{STATUS[c.status]!.label}</Badge> },
+          { label: "Leads", num: true, cell: (c) => c.leads }, { label: "Spoken to", num: true, cell: (c) => c.spoken }, { label: "Customers", num: true, cell: (c) => c.won },
+          { label: "Spent", num: true, cell: (c) => <>{c.spent ? wholeRupees(c.spent) : "–"}{c.budget && <span className="block text-xs text-soft">of {wholeRupees(c.budget)}</span>}</> },
+          { label: "Cost per lead", num: true, cell: (c) => (c.per_lead ? wholeRupees(c.per_lead) : "–") }, { label: "Owner", cell: (c) => <Owner name={c.owner} /> },
+        ]}
+        board={{ card: (c) => <Card title={<Name onClick={() => go("Campaigns", c.id)}>{c.name}</Name>} sub={[c.type, c.place, dates(c) !== "–" && dates(c)].filter(Boolean).join(" · ")} badges={<><Badge tone={STATUS[c.status]!.tone}>{STATUS[c.status]!.label}</Badge><Badge>{c.leads} leads</Badge>{c.per_lead && <span className="text-xs text-soft">{wholeRupees(c.per_lead)} per lead</span>}</>} owner={c.owner} /> }}
+        add={{ label: "New campaign", onClick: () => form() }} empty={{ icon: Megaphone, title: "No campaigns yet", text: "An exhibition, a mailing or a visit round, with what it cost and the leads it brought." }} />
     </>
   );
 }

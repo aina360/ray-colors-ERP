@@ -1,5 +1,5 @@
 "use client";
-import { MoreHorizontal, Plus, Search, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, MoreHorizontal, Plus, Search, X, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from "react";
 import { act, ApiError, type Row } from "./lib";
 import { DateField, inputClass, Select } from "./pickers";
@@ -15,7 +15,7 @@ export function Button({ tone = "plain", small, className = "", ...rest }: { ton
     <button
       type="button"
       {...rest}
-      className={`inline-flex items-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 ${small ? "px-2.5 py-1 text-[0.8125rem] max-sm:py-2" : "px-3.5 py-2"} ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 border font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 ${small ? "rounded-lg px-2.5 py-1 text-[0.8125rem] max-sm:py-2" : "rounded-[0.625rem] px-4 py-2"} ${tones[tone]} ${className}`}
     />
   );
 }
@@ -59,9 +59,9 @@ export function Badge({ tone = "plain", children }: { tone?: "plain" | "good" | 
 /** A white block. Without a title it starts straight with its note and buttons, under the screen's own title. */
 export function Panel({ id, title, note, action, children }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} className="min-w-0 overflow-hidden rounded-xl bg-panel shadow-[0_1px_4px_rgb(35_20_54/0.1)]">
+    <section id={id} className="min-w-0 overflow-hidden rounded-xl border border-line bg-panel">
       {(title || note || action) && (
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-dashed border-line px-4 py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
             {title && <h2 className="text-base font-semibold">{title}</h2>}
             {note && <p className="max-w-[46rem] text-soft">{note}</p>}
@@ -74,19 +74,22 @@ export function Panel({ id, title, note, action, children }: { id?: string; titl
   );
 }
 
-/** Narrows rows to those that contain every typed word in one of the given columns. */
+/** The rows that contain every typed word in one of the given columns. */
+export function findIn(rows: Row[], columns: string[], text: string): Row[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? rows.filter((r) => { const all = columns.map((c) => r[c] ?? "").join(" ").toLowerCase(); return words.every((w) => all.includes(w)); }) : rows;
+}
+export const SearchBox = ({ label, value, set, className = "sm:w-56" }: { label: string; value: string; set: (v: string) => void; className?: string }) => (
+  <label className="relative block max-sm:flex-1">
+    <span className="sr-only">{label}</span>
+    <Search size={16} aria-hidden className="absolute top-1/2 left-3 -translate-y-1/2 text-soft" />
+    <input type="search" placeholder={label} autoComplete="off" value={value} onChange={(e) => set(e.target.value)} className={`w-full rounded-[0.625rem] border border-line bg-panel py-2 pr-3 pl-9 max-sm:text-base ${className}`} />
+  </label>
+);
+/** A search box, and the rows it leaves. */
 export function useFind(rows: Row[], columns: string[], label: string): [Row[], ReactNode] {
   const [text, setText] = useState("");
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = words.length ? rows.filter((r) => { const all = columns.map((c) => r[c] ?? "").join(" ").toLowerCase(); return words.every((w) => all.includes(w)); }) : rows;
-  const input = (
-    <label className="relative block max-sm:flex-1">
-      <span className="sr-only">{label}</span>
-      <Search size={16} aria-hidden className="absolute top-1/2 left-3 -translate-y-1/2 text-soft" />
-      <input type="search" placeholder={label} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-lg border border-line bg-panel py-2 pr-3 pl-9 max-sm:text-base sm:w-56" />
-    </label>
-  );
-  return [found, input];
+  return [findIn(rows, columns, text), <SearchBox key="find" label={label} value={text} set={setText} />];
 }
 
 export function Table({ head, empty, children }: { head: (string | { n: string })[]; empty: string; children: ReactNode[] }) {
@@ -123,11 +126,24 @@ export function Table({ head, empty, children }: { head: (string | { n: string }
   );
 }
 
-export function Modal({ title, wide, onClose, children }: { title: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
+/** A form that covers the page instead of a window over it: where it goes back to, and its icon. */
+export type AsPage = { back: string; icon: LucideIcon };
+export function Modal({ title, wide, page, onClose, children }: { title: string; wide?: boolean; page?: AsPage; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  if (page) {
+    return (
+      <dialog ref={ref} onClose={onClose} aria-label={title} className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none no-scrollbar overflow-y-auto overscroll-contain bg-page p-0 text-ink">
+        <div className="mx-auto grid max-w-4xl gap-4 px-4 py-6 sm:px-6 sm:py-8">
+          <button type="button" onClick={() => ref.current?.close()} className="flex items-center gap-1 justify-self-start rounded text-[0.8125rem] font-medium text-soft hover:text-ink"><ChevronLeft size={15} aria-hidden />Back to {page.back}</button>
+          <h2 className="flex items-center gap-2.5 text-[1.625rem] leading-tight font-semibold"><page.icon size={25} aria-hidden className="shrink-0 text-brand" />{title}</h2>
+          <div className="rounded-xl border border-line bg-panel px-5 pt-1 pb-5">{children}</div>
+        </div>
+      </dialog>
+    );
+  }
   return (
     <dialog
       ref={ref} onClose={onClose} aria-label={title}
@@ -146,11 +162,16 @@ export type Field = {
   name: string;
   label: string;
   /** checks: tick any number of options; the value is their codes joined by commas. paste: a large box for pasted rows. note: a few lines of text. */
-  type?: "text" | "kg" | "bags" | "date" | "select" | "checks" | "paste" | "note";
+  /** choice: a few options side by side, one of them chosen. */
+  type?: "text" | "kg" | "bags" | "date" | "select" | "choice" | "checks" | "paste" | "note";
   options?: { value: string; label: string }[];
   optional?: boolean;
   initial?: string;
   hint?: string;
+  /** A date with buttons for the usual days: today, tomorrow, 3 days and a week. */
+  soon?: boolean;
+  /** Kept behind "Add full details" until asked for. Never a field that must be filled. */
+  more?: boolean;
 };
 export type FormSpec = {
   title: string;
@@ -164,6 +185,9 @@ export type FormSpec = {
   fields: Field[];
   danger?: boolean;
   wide?: boolean;
+  page?: AsPage;
+  /** Shows the fields marked more from the start, as when changing what is there. */
+  full?: boolean;
   /** A group of fields that can be repeated, for example the lines of a receipt. */
   lines?: { name: string; fields: Field[]; /** The lines to start with, instead of one empty one. */ initial?: Values[] };
   /** Anything the plain fields cannot do. It reads and sets the same values. */
@@ -177,14 +201,16 @@ export type Values = Record<string, string>;
 
 export { inputClass };
 const box = inputClass;
-const blank = (fields: Field[]): Values => Object.fromEntries(fields.map((f) => [f.name, f.initial ?? (f.type === "select" ? (f.options?.[0]?.value ?? "") : "")]));
+const blank = (fields: Field[]): Values => Object.fromEntries(fields.map((f) => [f.name, f.initial ?? (f.type === "select" || f.type === "choice" ? (f.options?.[0]?.value ?? "") : "")]));
+const inDays = (n: number) => new Date(Date.now() + 5.5 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+const SOON: [string, number][] = [["Today", 0], ["Tomorrow", 1], ["3 days", 3], ["1 week", 7]];
 
 function FieldInput({ f, value, set }: { f: Field; value: string; set: (value: string) => void }) {
   const id = useId();
   const caption = (
-    <span className="font-medium">
+    <span className="block text-[0.8125rem] leading-5 font-medium">
       {f.label}
-      {f.optional && <span className="font-normal text-soft"> (optional)</span>}
+      {f.optional ? <span className="font-normal text-soft"> · optional</span> : <span aria-hidden className="text-bad"> *</span>}
     </span>
   );
   const hint = f.hint && <span className="text-xs text-soft">{f.hint}</span>;
@@ -205,6 +231,21 @@ function FieldInput({ f, value, set }: { f: Field; value: string; set: (value: s
       </fieldset>
     );
   }
+  if (f.type === "choice") {
+    return (
+      <div data-field className="grid min-w-0 content-start gap-1">
+        <span id={`${id}-caption`}>{caption}</span>
+        <div data-choice role="radiogroup" aria-labelledby={`${id}-caption`} className="flex flex-wrap gap-1.5">
+          {f.options?.map((o) => (
+            <label key={o.value} data-value={o.value} className="cursor-pointer rounded-[0.625rem] border border-line bg-panel px-3.5 py-2 text-sm font-medium text-soft hover:border-soft/50 hover:text-ink has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
+              <input type="radio" name={id} className="sr-only" checked={value === o.value} onChange={() => set(o.value)} />{o.label}
+            </label>
+          ))}
+        </div>
+        {hint}
+      </div>
+    );
+  }
   // A dropdown and a date have buttons of their own, so their caption is a label beside them, not around them.
   if (f.type === "select" || f.type === "date") {
     return (
@@ -213,6 +254,9 @@ function FieldInput({ f, value, set }: { f: Field; value: string; set: (value: s
         {f.type === "select"
           ? <Select id={id} labelledBy={`${id}-caption`} required={!f.optional} value={value} options={f.options ?? []} onChange={set} />
           : <DateField id={id} required={!f.optional} value={value} onChange={set} />}
+        {f.soon && <div className="flex flex-wrap gap-1.5 pt-0.5">{SOON.map(([label, n]) => (
+          <button key={n} type="button" aria-pressed={value === inDays(n)} onClick={() => set(inDays(n))} className="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-soft hover:text-ink aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-brand-deep max-sm:py-1.5">{label}</button>
+        ))}</div>}
         {hint}
       </div>
     );
@@ -245,6 +289,7 @@ export function ActionForm({ spec, onClose, onDone }: { spec: FormSpec; onClose:
   const [lines, setLines] = useState<Values[]>(() => (spec.lines ? (spec.lines.initial?.length ? spec.lines.initial.map((l) => ({ ...blank(spec.lines!.fields), ...l })) : [blank(spec.lines.fields)]) : []));
   const [error, setError] = useState<ApiError>();
   const [busy, setBusy] = useState(false);
+  const [full, setFull] = useState(!!spec.full);
   // A second click lands before the button is disabled; this stops it saving twice.
   const sending = useRef(false);
   const needsOverride = error?.code === "RC003" || "overrideReason" in values;
@@ -265,14 +310,21 @@ export function ActionForm({ spec, onClose, onDone }: { spec: FormSpec; onClose:
     }
   }
   const set = (name: string, value: string) => setValues((v) => ({ ...v, [name]: value }));
+  const grid = `grid grid-cols-[minmax(0,1fr)] gap-4 ${spec.page && !spec.lines ? "sm:grid-cols-2 sm:gap-x-6" : spec.lines || spec.extra ? "sm:grid-cols-3" : ""}`;
+  const inputs = (list: Field[]) => list.map((f) => (
+    <div key={f.name} className={`min-w-0 ${spec.page && f.type === "note" ? "sm:col-span-full" : ""}`}><FieldInput f={f} value={values[f.name] ?? ""} set={(v) => set(f.name, v)} /></div>
+  ));
+  const rest = spec.fields.filter((f) => f.more);
 
   return (
-    <Modal title={spec.title} wide={spec.wide || !!spec.lines} onClose={onClose}>
+    <Modal title={spec.title} wide={spec.wide || !!spec.lines} page={spec.page} onClose={onClose}>
       {spec.about && <div className="text-soft">{spec.about}</div>}
       <form onSubmit={submit} className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
-        <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${spec.lines || spec.extra ? "sm:grid-cols-3" : ""}`}>
-          {spec.fields.map((f) => <FieldInput key={f.name} f={f} value={values[f.name] ?? ""} set={(v) => set(f.name, v)} />)}
-        </div>
+        <div className={grid}>{inputs(spec.fields.filter((f) => !f.more))}</div>
+        {rest.length > 0 && <>
+          <button type="button" aria-expanded={full} onClick={() => setFull(!full)} className="flex items-center gap-1.5 justify-self-start rounded font-medium text-brand hover:text-brand-deep"><ChevronDown size={16} aria-hidden className={full ? "rotate-180" : ""} />{full ? "Fewer details" : "Add full details"}</button>
+          <div className={full ? grid : "hidden"}>{inputs(rest)}</div>
+        </>}
         {spec.extra?.(values, set)}
         {spec.lines && lines.map((line, n) => (
           <fieldset key={n} className="rounded-lg border border-line p-3">
@@ -297,7 +349,7 @@ export function ActionForm({ spec, onClose, onDone }: { spec: FormSpec; onClose:
             <input className={box} required value={values.overrideReason ?? ""} onChange={(e) => set("overrideReason", e.target.value)} />
           </label>
         )}
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-panel px-5 py-3 max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:py-2.5">
+        <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 rounded-b-xl border-t border-line bg-panel px-5 py-3 max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:py-2.5">
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" tone={spec.danger ? "danger" : "main"} disabled={busy}>{busy ? "Saving…" : spec.button}</Button>
         </div>

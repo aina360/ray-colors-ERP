@@ -60,6 +60,8 @@ export const addKg = (list: string[]): string => {
   const s = g.toString().padStart(4, "0");
   return `${s.slice(0, -3)}.${s.slice(-3)}`;
 };
+/** The first letters of a name, for the circle beside it. */
+export const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 export const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 export const isZero = (v: string) => /^-?0*(\.0*)?$/.test(v);
 export const isNegative = (v: string) => v.startsWith("-") && !isZero(v);

@@ -1,10 +1,11 @@
 "use client";
 // Masters every module shares. Nothing is deleted here, only switched off.
-import { Copy, KeyRound, Pencil, Plus } from "lucide-react";
+import { Copy, KeyRound, Package, Pencil, Plus } from "lucide-react";
 import { isZero, kg, time, type Row } from "../../shared/lib";
 import { ModulePage, useStart, type Screen, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
-import { Badge, Button, More, Panel, Table, useFind, type Field } from "../../shared/ui";
+import { Badge, Button, More, Panel, Table, type Field } from "../../shared/ui";
+import { by, Listing } from "../crm/listing";
 
 const inUse = (r: Row): Field => ({ name: "active", label: "In use", type: "select", initial: String(r.is_active), options: [{ value: "true", label: "Yes" }, { value: "false", label: "No, switched off" }] });
 const onOff = (v: Record<string, string>) => ({ ...v, active: v.active === "true" });
@@ -77,7 +78,6 @@ function JobWorkers({ data, open }: ScreenProps) {
 function ItemList({ data, open, products }: ScreenProps & { products?: boolean }) {
   const { me } = useMe();
   const what = products ? "product" : "item", all = data["all-items"]!.filter((i) => !products || i.item_type === "FG");
-  const [items, find] = useFind(all, ["item_code", "item_name"], products ? "Find a product" : "Find an item");
   const add = () =>
     open({
       title: `New ${what}`, action: "core/add-item", button: "Add", done: products ? "Product added" : "Item added",
@@ -96,21 +96,18 @@ function ItemList({ data, open, products }: ScreenProps & { products?: boolean }
     });
   useStart({ [what]: me.is_head && add });
   return (
-    <Panel action={<>{find}{me.is_head && <Button tone="main" onClick={add}><Plus size={16} aria-hidden />New {what}</Button>}</>}>
-      <Table head={["Code", "Name", ...(products ? [] : ["Type"]), { n: "Standard pack" }, { n: "Minimum" }, { n: "Reorder qty" }, ""]} empty={all.length ? "Nothing matches." : `No ${what}s yet.`}>
-        {items.map((i) => (
-          <tr key={i.id}>
-            <td className="font-medium whitespace-nowrap">{i.item_code}</td>
-            <td>{i.item_name}<Off r={i} /></td>
-            {!products && <td>{types[i.item_type]}</td>}
-            <td className="num">{kg(i.standard_pack_kg)} kg</td>
-            <td className="num">{isZero(i.min_level_kg) ? <span className="text-soft">None</span> : `${kg(i.min_level_kg)} kg`}</td>
-            <td className="num">{isZero(i.reorder_kg) ? "" : `${kg(i.reorder_kg)} kg`}</td>
-            <td className="text-right">{me.is_head && <Button small onClick={() => edit(i)}>Change</Button>}</td>
-          </tr>
-        ))}
-      </Table>
-    </Panel>
+    <Listing id={`${what}s`} noun={`${what}s`} rows={all} search={{ label: "Search code or name", in: ["item_code", "item_name"] }}
+      tabs={[{ value: "all", label: "All", is: () => true }, ...(products ? [{ value: "used", label: "In use", is: (i: Row) => i.is_active }, { value: "off", label: "Switched off", is: (i: Row) => !i.is_active }]
+        : Object.entries(types).filter(([t]) => all.some((i) => i.item_type === t)).map(([value, label]) => ({ value, label, is: (i: Row) => i.item_type === value })))]}
+      groups={[{ label: "Standard pack", of: (i) => `${kg(i.standard_pack_kg)} kg` }, { label: "Minimum", of: (i) => (isZero(i.min_level_kg) ? "None" : "Set") }]}
+      orders={[{ label: "Code", by: by("item_code") }, { label: "Name, A to Z", by: by("item_name") }]}
+      columns={[
+        { label: "Code", td: "font-medium whitespace-nowrap", cell: (i) => i.item_code }, { label: "Name", cell: (i) => <>{i.item_name}<Off r={i} /></> },
+        ...(products ? [] : [{ label: "Type", cell: (i: Row) => types[i.item_type] }]), { label: "Standard pack", num: true, cell: (i) => `${kg(i.standard_pack_kg)} kg` },
+        { label: "Minimum", num: true, cell: (i) => (isZero(i.min_level_kg) ? <span className="text-soft">None</span> : `${kg(i.min_level_kg)} kg`) }, { label: "Reorder qty", num: true, cell: (i) => (isZero(i.reorder_kg) ? "" : `${kg(i.reorder_kg)} kg`) },
+        { label: "", td: "text-right", cell: (i) => me.is_head && <Button small onClick={() => edit(i)}>Change</Button> },
+      ]}
+      add={me.is_head ? { label: `New ${what}`, onClick: add } : undefined} empty={{ icon: Package, title: `No ${what}s yet`, text: "Each has a code, a name and the kg in one bag." }} />
   );
 }
 

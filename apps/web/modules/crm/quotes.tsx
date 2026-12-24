@@ -1,12 +1,13 @@
 "use client";
 // Quotes with their products, and their revisions. Those of Darteno and Ray Nano came from Zoho and are only read.
-import { FilePen, FilePlus2, Pencil, Plus, Shuffle } from "lucide-react";
+import { FilePen, FilePlus2, FileText, Pencil, Shuffle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { day, getList, kg, rupees, type Row } from "../../shared/lib";
 import { useStart, type Data, type ScreenProps } from "../../shared/module-page";
 import { useMe } from "../../shared/shell";
-import { Badge, Button, Panel, Table, useFind, type FormSpec } from "../../shared/ui";
-import { Back, customers, Facts, History, isOurs, Mail, OURS, ownerOr, people, Phone, Tabs, today, useBusiness, useSome } from "./common";
+import { Badge, Button, Panel, Table, type FormSpec } from "../../shared/ui";
+import { Back, customers, Facts, History, isOurs, Mail, OURS, ownerOr, people, Phone, today, Whose } from "./common";
+import { by, Card, Listing, Name, Owner, Rows, sumOf, type Column } from "./listing";
 
 type Tone = "plain" | "good" | "warn" | "bad";
 export const QUOTE: Record<string, { label: string; tone: Tone }> = {
@@ -26,7 +27,7 @@ export function quoteForm(data: Data, me: string, { party, deal, quote: q, lines
   return {
     title: revise ? `Revise ${numberOf(q!, q!.subject)}` : q ? `Change ${numberOf(q, q.subject)}` : at ? `New quote: ${deal?.company ?? party!.name}` : "New quote",
     about: revise ? "The one that was sent is kept. This makes the next revision, as a draft." : undefined,
-    action: "crm/save-quote", button: "Save", done: q && !revise ? "Quote saved" : "Quote made, as a draft",
+    page: { back: q ? "the quote" : deal ? "the deal" : party ? "the account" : "quotes", icon: FileText }, action: "crm/save-quote", button: "Save", done: q && !revise ? "Quote saved" : "Quote made, as a draft",
     fields: [
       ...(at || q ? [] : [{ name: "partyId", label: "Customer", type: "select" as const, options: pick("Choose", customers(data.customers!)), hint: "A new customer starts as a lead." }]),
       { name: "subject", label: "What it is for", initial: q?.subject ?? deal?.title ?? "", hint: "For example Green Masterbatch, 200 kg." },
@@ -51,33 +52,23 @@ export function quoteForm(data: Data, me: string, { party, deal, quote: q, lines
     body: (v, typed) => ({ partyId: at, ...v, id: revise ? null : q?.id, revisesId: revise ? q!.id : null, lines: typed }),
   };
 }
-const moveForm = (q: Row): FormSpec => ({
+const moveForm = (q: Row, to?: string): FormSpec => ({
   title: `What happened to ${numberOf(q, q.subject)}`, about: `${q.company}. Now ${QUOTE[q.stage]!.label.toLowerCase()}.`, action: "crm/move-quote", button: "Save", done: "Quote moved",
   fields: [
-    { name: "stage", label: "It is now", type: "select", options: Object.entries(QUOTE).filter(([s]) => s !== "draft" && s !== q.stage).map(([value, s]) => ({ value, label: s.label })) },
+    { name: "stage", label: "It is now", type: "select", initial: to, options: Object.entries(QUOTE).filter(([s]) => s !== "draft" && s !== q.stage).map(([value, s]) => ({ value, label: s.label })) },
     { name: "note", label: "Note", type: "note", optional: true, hint: "If it is lost, say why." },
   ],
   body: (v) => ({ ...v, id: q.id }),
 });
 
-export function QuoteTable({ rows, go, company = true, business }: { rows: Row[]; go: ScreenProps["go"]; company?: boolean; business?: boolean }) {
-  return (
-    <Table head={["Quote", ...(company ? ["Customer"] : []), "For", "Stage", { n: "Total with GST" }, "Valid until", "Owner"]} empty="No quotes.">
-      {rows.map((q) => (
-        <tr key={q.id} className={q.revised_by_id ? "text-soft" : ""}>
-          <td className="whitespace-nowrap"><button type="button" className="text-left font-medium hover:text-brand hover:underline" onClick={() => go("Quotes", q.id)}>{numberOf(q)}</button>
-            <span className="block text-xs text-soft">{day(q.quoted_on)}{business && ` · ${q.business}`}</span></td>
-          {company && <td className="min-w-44">{q.company}<span className="block text-xs text-soft">{q.contact}</span></td>}
-          <td className="min-w-52"><span className="line-clamp-2 max-w-80">{q.products ?? q.subject}</span></td>
-          <td><Stage q={q} />{q.revised_by_id ? <span className="block text-xs text-soft">Revised since</span> : q.lost_reason && <span className="block max-w-48 text-xs text-soft">{q.lost_reason}</span>}</td>
-          <td className="num">{rupees(q.total)}</td>
-          <td className={`whitespace-nowrap ${q.is_expired ? "font-medium text-bad" : ""}`}>{day(q.valid_till)}{q.is_expired && <span className="block text-xs font-normal">Expired</span>}</td>
-          <td className="whitespace-nowrap">{q.owner}</td>
-        </tr>
-      ))}
-    </Table>
-  );
-}
+const Till = ({ q }: { q: Row }) => <span className={`whitespace-nowrap ${q.is_expired ? "font-medium text-bad" : ""}`}>{day(q.valid_till)}{q.is_expired && <span className="block text-xs font-normal">Expired</span>}</span>;
+const quoteColumns = (go: ScreenProps["go"], company = true): Column[] => [
+  { label: "Quote", td: "whitespace-nowrap", cell: (q, several) => <><Name onClick={() => go("Quotes", q.id)}>{numberOf(q)}</Name><span className="block text-xs text-soft">{day(q.quoted_on)}</span><Whose r={q} several={several} /></> },
+  ...(company ? [{ label: "Customer", td: "min-w-44", cell: (q: Row) => <>{q.company}<span className="block text-xs text-soft">{q.contact}</span></> }] : []),
+  { label: "For", td: "min-w-52", cell: (q) => <span className="line-clamp-2 max-w-80">{q.products ?? q.subject}</span> },
+  { label: "Stage", cell: (q) => <><Stage q={q} />{q.revised_by_id ? <span className="block text-xs text-soft">Revised since</span> : q.lost_reason && <span className="block max-w-48 text-xs text-soft">{q.lost_reason}</span>}</> },
+  { label: "Total with GST", num: true, cell: (q) => rupees(q.total) }, { label: "Valid until", cell: (q) => <Till q={q} /> }, { label: "Owner", cell: (q) => <Owner name={q.owner} /> },
+];
 
 function Quote({ q, props }: { q: Row; props: ScreenProps }) {
   const { me } = useMe();
@@ -131,23 +122,25 @@ function Quote({ q, props }: { q: Row; props: ScreenProps }) {
   );
 }
 
+const DOTS: Record<string, string> = { draft: "bg-edge", sent: "bg-sky-500", negotiation: "bg-sun", won: "bg-emerald-500", lost: "bg-bad" };
 export function Quotes(props: ScreenProps) {
   const { data, record, open, go } = props;
   const { me } = useMe();
-  const [stage, setStage] = useState("all");
-  const [mine, businesses, several] = useBusiness(data.quotes!);
-  const [found, find] = useFind(mine.filter((q) => stage === "all" || q.stage === stage), ["quote_no", "company", "contact", "subject", "products", "deal", "owner"], "Find a quote, customer or product");
-  const [rows, more] = useSome(found);
   const add = () => open(quoteForm(data, me.id));
   useStart({ quote: add });
   const one = record && data.quotes!.find((q) => q.id === record);
   if (one) return <Quote key={one.id} q={one} props={props} />;
+  const stages = Object.entries(QUOTE).map(([value, s]) => ({ value, label: s.label, is: (q: Row) => q.stage === value }));
   return (
-    <Panel note={<div className="grid gap-2">{businesses}<Tabs label="Stage" value={stage} set={setStage} items={[["all", "All"], ...Object.entries(QUOTE).map(([k, s]) => [k, s.label])].map(([value, label]) => ({ value: value!, label: label!, n: mine.filter((q) => value === "all" || q.stage === value).length }))} /></div>}
-      action={<>{find}<Button tone="main" onClick={add}><Plus size={16} aria-hidden />New quote</Button></>}>
-      <QuoteTable rows={rows} go={go} business={several} />
-      {more}
-    </Panel>
+    <Listing id="quotes" noun="quotes" rows={data.quotes!} search={{ label: "Search quote, customer or product", in: ["quote_no", "company", "contact", "subject", "products", "deal", "owner"] }} columns={quoteColumns(go)}
+      tabs={[{ value: "all", label: "All", is: () => true }, ...stages]} chips={[{ label: "My quotes", is: (q) => q.owner_id === me.id }, { label: "Expired", is: (q) => q.is_expired }, { label: "Latest revision only", is: (q) => !q.revised_by_id }]} groups={[{ label: "Owner", of: (q) => q.owner }]}
+      orders={[{ label: "Newest first" }, { label: "Total, highest first", by: by("total", -1, true) }, { label: "Valid until, soonest", by: by("valid_till") }, { label: "Customer, A to Z", by: by("company") }]}
+      board={{
+        lanes: stages.map((s) => ({ ...s, dot: DOTS[s.value]!, drop: s.value === "draft" ? undefined : (q) => open(moveForm(q, s.value)), note: sumOf("total") })), moves: (q) => q.business === OURS && !q.revised_by_id,
+        card: (q, several) => <Card title={<Name onClick={() => go("Quotes", q.id)}>{numberOf(q)}</Name>} sub={[q.company, q.contact].filter(Boolean).join(" · ")} text={q.products ?? q.subject}
+          badges={<><span className="font-semibold">{rupees(q.total)}</span>{q.is_expired && <Badge tone="bad">Expired</Badge>}{q.revised_by_id && <Badge>Revised since</Badge>}<Whose r={q} several={several} /></>} owner={q.owner} />,
+      }}
+      add={{ label: "New quote", onClick: add }} empty={{ icon: FileText, title: "No quotes yet", text: "A quote gives a customer the price of each product. Every revision is kept." }} />
   );
 }
 
@@ -155,5 +148,5 @@ export function Quotes(props: ScreenProps) {
 export function QuotesOf({ rows, start, props }: { rows: Row[]; start: Start; props: ScreenProps }) {
   const { me } = useMe();
   const ours = isOurs(start.party ?? start.deal!);
-  return <Panel title="Quotes" action={ours && <Button onClick={() => props.open(quoteForm(props.data, me.id, start))}><FilePlus2 size={16} aria-hidden />Make a quote</Button>}><QuoteTable rows={rows} go={props.go} company={false} /></Panel>;
+  return <Panel title="Quotes" action={ours && <Button onClick={() => props.open(quoteForm(props.data, me.id, start))}><FilePlus2 size={16} aria-hidden />Make a quote</Button>}><Rows rows={rows} columns={quoteColumns(props.go, false)} empty="No quotes." /></Panel>;
 }

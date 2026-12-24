@@ -1,8 +1,10 @@
 "use client";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, House, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { modules, slug, type Module } from "../modules/registry";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { modules, slug, type Module, type NavScreen } from "../modules/registry";
 import { act, getList, type Row } from "./lib";
 import { useMe } from "./shell";
 import { ActionForm, Button, Modal, type FormSpec } from "./ui";
@@ -64,18 +66,31 @@ export function useStart(forms: Record<string, (() => void) | false>) {
   }, [asked, path, router]);
 }
 
-/** The title, with the way back (Ray Colors > Store > Stock) at the right, as in the Paces layout. */
-export function PageHead({ title, about, trail = [], action }: { title: string; about?: string; trail?: string[]; action?: ReactNode }) {
+// Where a screen's own buttons go: at the right of its title.
+const HeadSlot = createContext<HTMLElement | null>(null);
+/** Puts a screen's main buttons beside its title. */
+export function Actions({ children }: { children: ReactNode }) {
+  const at = useContext(HeadSlot);
+  return at && createPortal(children, at);
+}
+
+/** Where you are, above the title with its icon, and the screen's buttons at the right: the layout of Aina CRM. */
+export function PageHead({ title, about, trail = [], icon: Icon, slot }: { title: string; about?: string; trail?: string[]; icon?: LucideIcon; slot?: (e: HTMLElement | null) => void }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 pb-1 print:hidden">
-      <div>
-        <h1 className="text-[1.625rem] leading-tight font-bold tracking-[-0.022em]">{title}</h1>
-        {about && <p className="mt-1 max-w-[46rem] text-[0.9375rem] text-soft">{about}</p>}
+    <header className="pb-1 print:hidden">
+      {trail.length > 0 && (
+        <nav aria-label="You are here" className="mb-2.5 flex items-center gap-1.5 text-[0.8125rem] text-soft max-sm:hidden">
+          <Link href="/" className="flex items-center gap-1.5 hover:text-ink"><House size={14} aria-hidden />Home</Link>
+          {trail.map((t, i) => <span key={t} className="flex items-center gap-1.5"><ChevronRight size={13} aria-hidden /><span className={i === trail.length - 1 ? "font-semibold text-ink" : ""}>{t}</span></span>)}
+        </nav>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2.5 text-[1.75rem] leading-tight font-semibold tracking-[-0.022em]">{Icon && <Icon size={26} strokeWidth={1.9} aria-hidden className="shrink-0 text-brand" />}{title}</h1>
+          {about && <p className="mt-1 max-w-[46rem] text-sm text-soft">{about}</p>}
+        </div>
+        <div ref={slot} className="flex flex-wrap items-center gap-2 empty:hidden" />
       </div>
-      <nav aria-label="You are here" className="flex items-center gap-1.5 pt-1.5 text-xs text-soft max-sm:hidden">
-        {["Ray Colors", ...trail].map((t, i, all) => <span key={t} className="flex items-center gap-1.5">{i > 0 && <ChevronRight size={12} aria-hidden />}<span className={i === all.length - 1 ? "text-brand" : ""}>{t}</span></span>)}
-      </nav>
-      {action}
     </header>
   );
 }
@@ -104,12 +119,12 @@ export function ModulePage({ code, screens }: { code: string; screens: Screen[] 
   const mod = modules.find((m) => m.code === code)!;
   const about = mod.screens!.find((s) => slug(s.name) === at) ?? mod.screens!.find((s) => !s.who || s.who(me)) ?? mod.screens![0]!;
   if ((mod.who && !mod.who(me)) || (about.who && !about.who(me))) {
-    return <><PageHead title={about.name} trail={[mod.name]} /><p className="rounded-xl border border-line bg-panel px-4 py-10 text-center text-soft">This page is not for your position, {me.position_name}.</p></>;
+    return <><PageHead title={about.name} trail={[mod.name]} icon={about.icon} /><p className="rounded-xl border border-line bg-panel px-4 py-10 text-center text-soft">This page is not for your position, {me.position_name}.</p></>;
   }
-  return <ModuleScreen mod={mod} screen={screens.find((s) => s.name === about.name)!} about={about.about} />;
+  return <ModuleScreen mod={mod} screen={screens.find((s) => s.name === about.name)!} about={about} />;
 }
 
-function ModuleScreen({ mod, screen, about }: { mod: Module; screen: Screen; about: string }) {
+function ModuleScreen({ mod, screen, about }: { mod: Module; screen: Screen; about: NavScreen }) {
   const { reload } = useMe();
   const router = useRouter();
   const record = useSearchParams().get("record") ?? undefined;
@@ -146,10 +161,11 @@ function ModuleScreen({ mod, screen, about }: { mod: Module; screen: Screen; abo
     running.current = false;
   }, [load, reload]);
   const { Component } = screen;
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   return (
-    <>
-      <PageHead title={screen.name} trail={screen.name === mod.name ? [mod.name] : [mod.name, screen.name]} about={about} />
+    <HeadSlot value={slot}>
+      <PageHead title={screen.name} trail={screen.name === mod.name ? [mod.name] : [mod.name, screen.name]} about={about.about} icon={about.icon} slot={setSlot} />
       <LoadState ready={ready} failed={failed} retry={load} />
       {refused && <p role="alert" className="rounded-lg bg-bad-soft px-4 py-3 text-bad">{refused}</p>}
       {ready && <Component key={`${screen.name}|${record ?? ""}`} data={data} open={setSpec} run={run} go={go} record={record} />}
@@ -175,6 +191,6 @@ function ModuleScreen({ mod, screen, about }: { mod: Module; screen: Screen; abo
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
         {done && <p className="flex items-center gap-2 rounded-lg bg-rail px-4 py-3 font-medium text-white shadow-lg"><Check size={18} className="text-sun" aria-hidden />{done}</p>}
       </div>
-    </>
+    </HeadSlot>
   );
 }

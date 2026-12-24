@@ -1,7 +1,7 @@
 // Every module of the ERP, in the order the build guide plans them. When a module is built, give it
 // an href and its screens, and it appears in the side menu on its own.
 import {
-  ArrowLeftRight, Boxes, Building2, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Contact, FileText, FlaskConical, Handshake, History, IdCard, Layers, Mail, Network, Package, PackagePlus, PackageSearch, PhoneCall, Plug, Target,
+  ArrowLeftRight, Boxes, Building2, CalendarClock, CalendarDays, ChartColumn, ClipboardCheck, ClipboardList, Contact, FileText, FlaskConical, Handshake, History, IdCard, Layers, Mail, Network, Package, PackagePlus, PackageSearch, PhoneCall, Plug, Target,
   DoorOpen, Droplets, Factory, FolderOpen, HandCoins, IndianRupee, ListOrdered, Megaphone, Scale, Settings, ShoppingCart, SlidersHorizontal, Timer, Truck, Undo2, Users, Warehouse, type LucideIcon,
 } from "lucide-react";
 import { isOneOf, keeps, type Person } from "../shared/lib";
@@ -152,6 +152,7 @@ export const modules: Module[] = [
         adds: [{ label: "New meeting", about: "A meeting or visit that was held.", who: sells, start: "meeting" }] },
       { name: "Calls", group: "", icon: PhoneCall, about: "Every call made, received or missed, the latest first.",
         adds: [{ label: "New call", about: "What was said, and what to do next.", who: sells, start: "call" }] },
+      { name: "Calendar", group: "", icon: CalendarDays, about: "Tasks on the day they are due, and the meetings and calls of each day." },
     ],
   },
   {
