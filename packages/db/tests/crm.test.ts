@@ -1,8 +1,13 @@
 // CRM: who sees it, leads to customers, deals through their stages, follow-ups, and the import from Zoho.
 // Everyone in here is made up.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 // @ts-expect-error plain .mjs scripts, no types
 import { importZoho, plainText, stateName } from "../scripts/import-zoho.mjs";
+// @ts-expect-error plain .mjs scripts, no types
+import { importZohoFiles } from "../scripts/import-zoho-files.mjs";
 import { app, as, call, closePools, insert, makeItem, makeUser, one, owner, refused } from "./helpers.js";
 
 let sales: string, head: string, mgmt: string, rmHead: string, purchase: string, accounts: string;
@@ -350,6 +355,28 @@ describe("the import from Zoho", () => {
     // Our own lead can still become a customer of a name that only they had.
     const own = await call(sales, "save_crm_lead", null, { company: "Nano Supplier" });
     expect(await call(sales, "make_crm_customer", own, null, "Gujarat", null)).toBeTruthy();
+  });
+  test("puts downloaded files on their records, and keeps the rest as general documents", async () => {
+    const url = process.env.TEST_URL_OWNER!, folder = fs.mkdtempSync(path.join(os.tmpdir(), "zoho-files-")), films = (await row("SELECT id FROM parties WHERE zoho_id = 'da1'")).id;
+    const put = (file: string, bytes: string | Buffer) => { fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true }); fs.writeFileSync(path.join(folder, file), bytes); };
+    const nda = Buffer.alloc(2048, 0xfe);
+    put("NDA (1).pdf", nda); put("Price list.xlsx", "ours"); put("Darteno/Mill.pdf", "theirs"); put("Empty.pdf", ""); put("run.exe", "x");
+    try {
+      await importZohoFiles(url, folder, { check: true });
+      expect((await row("SELECT count(*)::int AS n FROM crm_documents WHERE note = 'From Zoho'")).n).toBe(0);
+      const first = await importZohoFiles(url, folder), again = await importZohoFiles(url, folder);
+      expect(first).toMatchObject({ onRecords: ["NDA (1).pdf"], general: [path.join("Darteno", "Mill.pdf"), "Price list.xlsx"], there: [], missing: [] });
+      expect(first.refused).toHaveLength(2);
+      expect(again).toMatchObject({ onRecords: [], general: [] });
+      expect(again.there).toHaveLength(3);
+      const all = (await list(mgmt, "crm_documents_for_me")).filter((d) => d.note === "From Zoho"), of = all.find((d) => d.file_name === "NDA.pdf");
+      expect(of).toMatchObject({ party_id: films, business: "Darteno", kind: "Agreement", size: 2048 });
+      expect((await list(mgmt, "crm_document_file", of.id))[0].bytes.equals(nda)).toBe(true);
+      expect((await list(sales, "crm_documents_for_me")).filter((d) => d.note === "From Zoho").map((d) => d.file_name)).toEqual(["Price list.xlsx"]);
+      expect(await list(sales, "crm_document_file", of.id)).toEqual([]);
+      fs.rmSync(path.join(folder, "NDA (1).pdf"));
+      expect((await importZohoFiles(url, folder)).missing).toEqual(["NDA.pdf"]);
+    } finally { fs.rmSync(folder, { recursive: true }); }
   });
   test("saves nothing when it meets something it does not know", async () => {
     const bad = { ...data, Accounts: [{ ...o, id: "a9", Account_Name: "Half Done" }], Leads: [{ ...o, id: "l9", Company: "X", Lead_Status: "Something new" }] };
